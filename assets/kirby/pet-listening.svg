@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200"><defs>
+      <radialGradient id="kirby_body" cx="38%" cy="30%" r="68%">
+        <stop offset="0%" stop-color="#ffe3ef"/>
+        <stop offset="52%" stop-color="#ff9ec2"/>
+        <stop offset="100%" stop-color="#ef6e9e"/>
+      </radialGradient>
+      <radialGradient id="kirby_arm" cx="40%" cy="35%" r="65%">
+        <stop offset="0%" stop-color="#ffd9e8"/>
+        <stop offset="100%" stop-color="#f57aa8"/>
+      </radialGradient>
+      <linearGradient id="kirby_shoe" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#f74c7b"/>
+        <stop offset="60%" stop-color="#cc1d4d"/>
+        <stop offset="100%" stop-color="#940e34"/>
+      </linearGradient>
+      <radialGradient id="kirby_cheek" cx="40%" cy="35%" r="65%">
+        <stop offset="0%" stop-color="#ff6b98"/>
+        <stop offset="100%" stop-color="#f2497d"/>
+      </radialGradient>
+    </defs><ellipse cx="100" cy="181" rx="59.8" ry="8.6" fill="#12101a" opacity=".10"/><ellipse cx="100" cy="181" rx="52.0" ry="7.5" fill="#12101a" opacity=".20"/>
+      <g transform="translate(68,159) rotate(-14)">
+        <ellipse cx="0" cy="0" rx="23" ry="13.5" fill="url(#kirby_shoe)" stroke="#6e1635" stroke-width="2.6"/>
+        <path d="M-12 -5 Q-2 -10 10 -5" fill="none" stroke="#ff9db9" stroke-width="2.6" stroke-linecap="round" opacity=".7"/>
+      </g>
+      <g transform="translate(132,159) rotate(14)">
+        <ellipse cx="0" cy="0" rx="23" ry="13.5" fill="url(#kirby_shoe)" stroke="#6e1635" stroke-width="2.6"/>
+        <path d="M-10 -5 Q2 -10 12 -5" fill="none" stroke="#ff9db9" stroke-width="2.6" stroke-linecap="round" opacity=".7"/>
+      </g>
+    <ellipse cx="0" cy="0" rx="18" ry="12.5" fill="url(#kirby_arm)" stroke="#8c2952" stroke-width="2.6" transform="translate(40,99) rotate(-40)"/><ellipse cx="0" cy="0" rx="18" ry="12.5" fill="url(#kirby_arm)" stroke="#8c2952" stroke-width="2.6" transform="translate(160,99) rotate(40)"/>
+      <circle cx="100" cy="105" r="57" fill="url(#kirby_body)" stroke="#8c2952" stroke-width="2.8"/>
+      <path d="M68 66 Q98 51 128 64" fill="none" stroke="#fff3f8" stroke-width="3.4" stroke-linecap="round" opacity=".75"/>
+    
+      <ellipse cx="62" cy="113" rx="10.5" ry="6.0" fill="url(#kirby_cheek)" opacity=".88"/>
+      <ellipse cx="138" cy="113" rx="10.5" ry="6.0" fill="url(#kirby_cheek)" opacity=".88"/>
+    <defs>  <clipPath id="kirby_eye_list_l">    <ellipse cx="83.0" cy="90.0" rx="8.5" ry="16.5"/>  </clipPath>  <linearGradient id="kirby_eye_list_l_iris" x1="0" y1="0" x2="0" y2="1">    <stop offset="0%" stop-color="#1e6ee6"/>    <stop offset="100%" stop-color="#69dbff"/>  </linearGradient></defs><g clip-path="url(#kirby_eye_list_l)">  <ellipse cx="83.0" cy="90.0" rx="8.5" ry="16.5" fill="#171b3b"/>  <ellipse cx="83.0" cy="97.3"            rx="7.5" ry="9.2" fill="url(#kirby_eye_list_l_iris)"/>  <ellipse cx="83.0" cy="88.7"            rx="4.6" ry="6.3" fill="#171b3b"/>  <ellipse cx="81.8" cy="83.7"            rx="4.6" ry="6.3" fill="#ffffff"/>  <circle cx="85.1" cy="98.6"           r="1.4" fill="#ffffff" opacity=".88"/></g><ellipse cx="83.0" cy="90.0" rx="8.5" ry="16.5" fill="none" stroke="#171b3b" stroke-width="1.4"/><defs>  <clipPath id="kirby_eye_list_r">    <ellipse cx="117.0" cy="90.0" rx="8.5" ry="16.5"/>  </clipPath>  <linearGradient id="kirby_eye_list_r_iris" x1="0" y1="0" x2="0" y2="1">    <stop offset="0%" stop-color="#1e6ee6"/>    <stop offset="100%" stop-color="#69dbff"/>  </linearGradient></defs><g clip-path="url(#kirby_eye_list_r)">  <ellipse cx="117.0" cy="90.0" rx="8.5" ry="16.5" fill="#171b3b"/>  <ellipse cx="117.0" cy="97.3"            rx="7.5" ry="9.2" fill="url(#kirby_eye_list_r_iris)"/>  <ellipse cx="117.0" cy="88.7"            rx="4.6" ry="6.3" fill="#171b3b"/>  <ellipse cx="115.8" cy="83.7"            rx="4.6" ry="6.3" fill="#ffffff"/>  <circle cx="119.1" cy="98.6"           r="1.4" fill="#ffffff" opacity=".88"/></g><ellipse cx="117.0" cy="90.0" rx="8.5" ry="16.5" fill="none" stroke="#171b3b" stroke-width="1.4"/><ellipse cx="100" cy="116.5" rx="5.5" ry="6.5" fill="#c92a55" stroke="#4b1633" stroke-width="2.2"/><ellipse cx="100" cy="119.2" rx="3.4" ry="2.6" fill="#ff85ad"/><g transform="translate(165.0,42.0) scale(1.18)"><circle cx="-5" cy="2" r="4.3" fill="#3fe0f0" stroke="#8c2952" stroke-width="1.7"/><path d="M1 -5 A9.5 9.5 0 0 1 1 9" fill="none" stroke="#3fe0f0" stroke-width="3.4" stroke-linecap="round"/><path d="M6.5 -10 A15.5 15.5 0 0 1 6.5 14" fill="none" stroke="#3fe0f0" stroke-width="3.2" stroke-linecap="round"/></g></svg>

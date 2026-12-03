@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200"><defs>
+      <linearGradient id="dalek_metal" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0%" stop-color="#7c521b"/>
+        <stop offset="28%" stop-color="#d8a54e"/>
+        <stop offset="48%" stop-color="#f7da8c"/>
+        <stop offset="74%" stop-color="#b88334"/>
+        <stop offset="100%" stop-color="#6b4514"/>
+      </linearGradient>
+      <radialGradient id="dalek_dome" cx="42%" cy="32%" r="68%">
+        <stop offset="0%" stop-color="#fae19c"/>
+        <stop offset="50%" stop-color="#cf9942"/>
+        <stop offset="100%" stop-color="#7d521a"/>
+      </radialGradient>
+      <radialGradient id="dalek_stud" cx="35%" cy="30%" r="70%">
+        <stop offset="0%" stop-color="#ffe8a6"/>
+        <stop offset="60%" stop-color="#dfa94e"/>
+        <stop offset="100%" stop-color="#9e6d24"/>
+      </radialGradient>
+      <radialGradient id="dalek_plunger" cx="38%" cy="32%" r="68%">
+        <stop offset="0%" stop-color="#73665c"/>
+        <stop offset="100%" stop-color="#382f29"/>
+      </radialGradient>
+    </defs><ellipse cx="100" cy="182" rx="64.4" ry="8.6" fill="#12101a" opacity=".10"/><ellipse cx="100" cy="182" rx="56.0" ry="7.5" fill="#12101a" opacity=".20"/>
+      <g transform="translate(65,48) rotate(-26)">
+        <rect x="-5.5" y="0" width="11" height="6" rx="2" fill="#4f371b" stroke="#2c1e0d" stroke-width="2.0"/>
+        <path d="M-4.5 0 V-7 A4.5 4.5 0 0 1 4.5 -7 V0 Z" fill="#7c86d9" stroke="#2c1e0d" stroke-width="2.0"/>
+        <circle cx="-1.5" cy="-7" r="1.4" fill="#ffffff" opacity=".82"/>
+      </g>
+      <g transform="translate(135,48) rotate(26)">
+        <rect x="-5.5" y="0" width="11" height="6" rx="2" fill="#4f371b" stroke="#2c1e0d" stroke-width="2.0"/>
+        <path d="M-4.5 0 V-7 A4.5 4.5 0 0 1 4.5 -7 V0 Z" fill="#7c86d9" stroke="#2c1e0d" stroke-width="2.0"/>
+        <circle cx="-1.5" cy="-7" r="1.4" fill="#ffffff" opacity=".82"/>
+      </g>
+    
+      <g stroke="#2c1e0d" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round">
+        <circle cx="58" cy="117" r="6.5" fill="url(#dalek_stud)"/>
+        <line x1="56" y1="117" x2="34" y2="109" stroke="#7d7268" stroke-width="5.2"/>
+        <line x1="56" y1="117" x2="34" y2="109" stroke="#2c1e0d" stroke-width="5.2" opacity=".35"/>
+        <line x1="56" y1="116" x2="35" y2="108" stroke="#b3a79c" stroke-width="2.4"/>
+        <path d="M35 100 C25 100 22 115 33 117 Z" fill="url(#dalek_plunger)"/>
+
+        <circle cx="142" cy="117" r="6.5" fill="url(#dalek_stud)"/>
+        <line x1="144" y1="117" x2="169" y2="109" stroke="#aba197" stroke-width="4.6"/>
+        <line x1="144" y1="116" x2="168" y2="108" stroke="#e3ddd5" stroke-width="1.8"/>
+        <circle cx="171" cy="108.5" r="3.6" fill="#d9a64e"/>
+      </g>
+    
+      <path d="M56 111 L144 111 L154 170 Q154 175 148 175 L52 175 Q46 175 46 170 Z"
+            fill="url(#dalek_metal)" stroke="#2c1e0d" stroke-width="2.7" stroke-linejoin="round"/>
+      <g stroke="#543814" stroke-width="1.4" opacity=".38">
+        <line x1="82" y1="112" x2="78" y2="168"/>
+        <line x1="100" y1="112" x2="100" y2="168"/>
+        <line x1="118" y1="112" x2="122" y2="168"/>
+      </g>
+      <path d="M48 168 L152 168 L154 173 Q154 177 148 177 L52 177 Q46 177 46 173 Z"
+            fill="#3b2c1a" stroke="#2c1e0d" stroke-width="2.4" stroke-linejoin="round"/>
+      <circle cx="73.0" cy="125.9" r="5.6" fill="#4d3210" opacity=".65"/><circle cx="73.0" cy="125.0" r="5.6" fill="url(#dalek_stud)" stroke="#4f3311" stroke-width="1.3"/><circle cx="71.2" cy="123.1" r="1.7" fill="#fff6d6" opacity=".88"/><circle cx="91.0" cy="125.9" r="5.6" fill="#4d3210" opacity=".65"/><circle cx="91.0" cy="125.0" r="5.6" fill="url(#dalek_stud)" stroke="#4f3311" stroke-width="1.3"/><circle cx="89.2" cy="123.1" r="1.7" fill="#fff6d6" opacity=".88"/><circle cx="109.0" cy="125.9" r="5.6" fill="#4d3210" opacity=".65"/><circle cx="109.0" cy="125.0" r="5.6" fill="url(#dalek_stud)" stroke="#4f3311" stroke-width="1.3"/><circle cx="107.2" cy="123.1" r="1.7" fill="#fff6d6" opacity=".88"/><circle cx="127.0" cy="125.9" r="5.6" fill="#4d3210" opacity=".65"/><circle cx="127.0" cy="125.0" r="5.6" fill="url(#dalek_stud)" stroke="#4f3311" stroke-width="1.3"/><circle cx="125.2" cy="123.1" r="1.7" fill="#fff6d6" opacity=".88"/><circle cx="63.0" cy="142.9" r="5.6" fill="#4d3210" opacity=".65"/><circle cx="63.0" cy="142.0" r="5.6" fill="url(#dalek_stud)" stroke="#4f3311" stroke-width="1.3"/><circle cx="61.2" cy="140.1" r="1.7" fill="#fff6d6" opacity=".88"/><circle cx="81.5" cy="142.9" r="5.6" fill="#4d3210" opacity=".65"/><circle cx="81.5" cy="142.0" r="5.6" fill="url(#dalek_stud)" stroke="#4f3311" stroke-width="1.3"/><circle cx="79.7" cy="140.1" r="1.7" fill="#fff6d6" opacity=".88"/><circle cx="100.0" cy="142.9" r="5.6" fill="#4d3210" opacity=".65"/><circle cx="100.0" cy="142.0" r="5.6" fill="url(#dalek_stud)" stroke="#4f3311" stroke-width="1.3"/><circle cx="98.2" cy="140.1" r="1.7" fill="#fff6d6" opacity=".88"/><circle cx="118.5" cy="142.9" r="5.6" fill="#4d3210" opacity=".65"/><circle cx="118.5" cy="142.0" r="5.6" fill="url(#dalek_stud)" stroke="#4f3311" stroke-width="1.3"/><circle cx="116.7" cy="140.1" r="1.7" fill="#fff6d6" opacity=".88"/><circle cx="137.0" cy="142.9" r="5.6" fill="#4d3210" opacity=".65"/><circle cx="137.0" cy="142.0" r="5.6" fill="url(#dalek_stud)" stroke="#4f3311" stroke-width="1.3"/><circle cx="135.2" cy="140.1" r="1.7" fill="#fff6d6" opacity=".88"/><circle cx="59.0" cy="159.9" r="5.6" fill="#4d3210" opacity=".65"/><circle cx="59.0" cy="159.0" r="5.6" fill="url(#dalek_stud)" stroke="#4f3311" stroke-width="1.3"/><circle cx="57.2" cy="157.1" r="1.7" fill="#fff6d6" opacity=".88"/><circle cx="79.5" cy="159.9" r="5.6" fill="#4d3210" opacity=".65"/><circle cx="79.5" cy="159.0" r="5.6" fill="url(#dalek_stud)" stroke="#4f3311" stroke-width="1.3"/><circle cx="77.7" cy="157.1" r="1.7" fill="#fff6d6" opacity=".88"/><circle cx="100.0" cy="159.9" r="5.6" fill="#4d3210" opacity=".65"/><circle cx="100.0" cy="159.0" r="5.6" fill="url(#dalek_stud)" stroke="#4f3311" stroke-width="1.3"/><circle cx="98.2" cy="157.1" r="1.7" fill="#fff6d6" opacity=".88"/><circle cx="120.5" cy="159.9" r="5.6" fill="#4d3210" opacity=".65"/><circle cx="120.5" cy="159.0" r="5.6" fill="url(#dalek_stud)" stroke="#4f3311" stroke-width="1.3"/><circle cx="118.7" cy="157.1" r="1.7" fill="#fff6d6" opacity=".88"/><circle cx="141.0" cy="159.9" r="5.6" fill="#4d3210" opacity=".65"/><circle cx="141.0" cy="159.0" r="5.6" fill="url(#dalek_stud)" stroke="#4f3311" stroke-width="1.3"/><circle cx="139.2" cy="157.1" r="1.7" fill="#fff6d6" opacity=".88"/>
+    
+      <rect x="65" y="85" width="70" height="22" rx="3" fill="#271e15" stroke="#2c1e0d" stroke-width="2.4"/>
+      <g stroke="#52402b" stroke-width="2.2" stroke-linecap="round">
+        <line x1="76" y1="88" x2="76" y2="104"/>
+        <line x1="88" y1="88" x2="88" y2="104"/>
+        <line x1="100" y1="88" x2="100" y2="104"/>
+        <line x1="112" y1="88" x2="112" y2="104"/>
+        <line x1="124" y1="88" x2="124" y2="104"/>
+      </g>
+      <rect x="59" y="82" width="82" height="6" rx="3" fill="url(#dalek_metal)" stroke="#2c1e0d" stroke-width="2.0"/>
+      <rect x="57" y="104" width="86" height="7" rx="3.5" fill="url(#dalek_metal)" stroke="#2c1e0d" stroke-width="2.2"/>
+    
+      <path d="M60 85 A40 42 0 0 1 140 85 Z" fill="url(#dalek_dome)" stroke="#2c1e0d" stroke-width="2.7" stroke-linejoin="round"/>
+      <path d="M72 64 Q85 48 106 47" fill="none" stroke="#fff4cc" stroke-width="3.0" stroke-linecap="round" opacity=".62"/>
+    
+      <circle cx="100.0" cy="64.0" r="16.2" fill="#3a2c1c" stroke="#2c1e0d" stroke-width="2.6"/>
+      <circle cx="100.0" cy="64.0" r="13.2" fill="#c9953e" stroke="#2c1e0d" stroke-width="1.6"/>
+      <circle cx="100.0" cy="64.0" r="10.8" fill="#121015"/>
+    <path d="M91.4 65.0 A8.6 8.6 0 0 0 108.6 65.0 Z" fill="#7c86d9"/><path d="M90.2 65.0 Q100.0 68.0 109.8 65.0" fill="none" stroke="#c9953e" stroke-width="2.2" stroke-linecap="round"/><g transform="translate(166.0,30.0) scale(0.95)"><path d="M-11 3 H-3 L-11 11 H-3" fill="none" stroke="#7c86d9" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M0 -9 H11 L0 3 H11" fill="none" stroke="#7c86d9" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></g></svg>

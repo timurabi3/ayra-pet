@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200"><defs>
+      <linearGradient id="tardis_body" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#216ec7"/>
+        <stop offset="52%" stop-color="#0a4a91"/>
+        <stop offset="100%" stop-color="#052f5e"/>
+      </linearGradient>
+      <linearGradient id="tardis_pillar_l" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0%" stop-color="#2b7cd6"/>
+        <stop offset="55%" stop-color="#0e529e"/>
+        <stop offset="100%" stop-color="#063366"/>
+      </linearGradient>
+      <linearGradient id="tardis_pillar_r" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0%" stop-color="#145aa8"/>
+        <stop offset="55%" stop-color="#093f7d"/>
+        <stop offset="100%" stop-color="#062c59"/>
+      </linearGradient>
+      <linearGradient id="tardis_roof" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#2b7cd6"/>
+        <stop offset="60%" stop-color="#0d5099"/>
+        <stop offset="100%" stop-color="#063161"/>
+      </linearGradient>
+      <linearGradient id="tardis_win" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#334470"/>
+        <stop offset="100%" stop-color="#1e2a4a"/>
+      </linearGradient>
+      <radialGradient id="tardis_aura" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="#7c86d9" stop-opacity="0.20"/>
+        <stop offset="100%" stop-color="#7c86d9" stop-opacity="0"/>
+      </radialGradient>
+    </defs><ellipse cx="100" cy="181.5" rx="63.2" ry="8.6" fill="#12101a" opacity=".10"/><ellipse cx="100" cy="181.5" rx="55.0" ry="7.5" fill="#12101a" opacity=".20"/>
+      <circle cx="100" cy="23" r="22" fill="url(#tardis_aura)"/>
+      <rect x="91" y="28.5" width="18" height="4.5" rx="1.4" fill="url(#tardis_roof)" stroke="#06162b" stroke-width="2.0"/>
+      <rect x="93" y="18" width="14" height="11" rx="2.0" fill="#7c86d9" stroke="#06162b" stroke-width="2.1"/>
+      <line x1="96.2" y1="20" x2="96.2" y2="27" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" opacity=".82"/>
+      <line x1="100" y1="18.2" x2="100" y2="28.8" stroke="#06162b" stroke-width="1.1" opacity=".45"/>
+      <path d="M90.5 18.5 Q100 12.2 109.5 18.5 Z" fill="url(#tardis_roof)" stroke="#06162b" stroke-width="2.0" stroke-linejoin="round"/>
+      <line x1="100" y1="13.5" x2="100" y2="10.2" stroke="#06162b" stroke-width="2.2" stroke-linecap="round"/>
+    
+      <path d="M74 37 L82 32.5 H118 L126 37 Z" fill="url(#tardis_roof)" stroke="#06162b" stroke-width="2.3" stroke-linejoin="round"/>
+      <path d="M54 45.5 L66 37 H134 L146 45.5 Z" fill="url(#tardis_roof)" stroke="#06162b" stroke-width="2.4" stroke-linejoin="round"/>
+      <line x1="68" y1="38.8" x2="132" y2="38.8" stroke="#6cb2fa" stroke-width="1.4" stroke-linecap="round" opacity=".58"/>
+      <rect x="46" y="44.5" width="108" height="5.2" rx="1.8" fill="url(#tardis_roof)" stroke="#06162b" stroke-width="2.3"/>
+      <line x1="49" y1="46.0" x2="151" y2="46.0" stroke="#6cb2fa" stroke-width="1.4" stroke-linecap="round" opacity=".58"/>
+    
+      <rect x="50" y="62.5" width="100" height="104.5" fill="url(#tardis_body)" stroke="#06162b" stroke-width="2.5"/>
+      <rect x="50" y="62.5" width="10.5" height="104.5" fill="url(#tardis_pillar_l)" stroke="#06162b" stroke-width="2.2"/>
+      <line x1="54.2" y1="65" x2="54.2" y2="164" stroke="#6cb2fa" stroke-width="1.3" stroke-linecap="round" opacity=".46"/>
+      <rect x="139.5" y="62.5" width="10.5" height="104.5" fill="url(#tardis_pillar_r)" stroke="#06162b" stroke-width="2.2"/>
+      <line x1="143.8" y1="65" x2="143.8" y2="164" stroke="#3c82cf" stroke-width="1.2" stroke-linecap="round" opacity=".42"/>
+      <rect x="45.5" y="166.5" width="109" height="5.2" rx="1.6" fill="#0d4a8c" stroke="#06162b" stroke-width="2.3"/>
+      <line x1="48" y1="168.0" x2="152" y2="168.0" stroke="#6cb2fa" stroke-width="1.2" stroke-linecap="round" opacity=".50"/>
+      <rect x="41.5" y="171.2" width="117" height="6.0" rx="2.0" fill="#082d59" stroke="#06162b" stroke-width="2.4"/>
+      <line x1="44" y1="172.5" x2="156" y2="172.5" stroke="#2d77c7" stroke-width="1.0" stroke-linecap="round" opacity=".40"/>
+    
+      <rect x="48" y="49.5" width="104" height="13.5" rx="2.0" fill="url(#tardis_body)" stroke="#06162b" stroke-width="2.4"/>
+      <rect x="53.5" y="51.8" width="93" height="8.8" rx="1.4" fill="#070e1c" stroke="#2866b0" stroke-width="1.0"/>
+      <g fill="none" stroke="#f4f8ff" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M68.5 58.3 V53.9 H70.9 C72.2 53.9 72.2 56.2 70.9 56.2 H68.5"/>
+        <ellipse cx="76.5" cy="56.1" rx="2.0" ry="2.2"/>
+        <path d="M81.5 53.9 V58.3 H84.4"/>
+        <path d="M87.2 53.9 V58.3"/>
+        <path d="M93.5 54.4 C91.8 53.4 90.0 54.3 90.0 56.1 C90.0 57.9 91.8 58.8 93.5 57.8"/>
+        <path d="M99.2 53.9 H96.3 V58.3 H99.2 M96.3 56.1 H98.7"/>
+        <path d="M107.0 58.3 V53.9 H109.4 C110.7 53.9 110.7 56.0 109.3 56.0 H107.0 M109.3 56.0 C110.9 56.0 110.9 58.3 109.4 58.3 H107.0"/>
+        <ellipse cx="115.2" cy="56.1" rx="2.0" ry="2.2"/>
+        <path d="M120.2 53.9 L123.8 58.3 M123.8 53.9 L120.2 58.3"/>
+      </g>
+    <line x1="100" y1="64" x2="100" y2="166" stroke="#06162b" stroke-width="2.0"/><rect x="64.5" y="67.5" width="31.4" height="25.6" rx="1.5" fill="#4a6691" stroke="#06162b" stroke-width="1.9"/><rect x="66.7" y="69.7" width="8.0" height="9.8" rx="0.9" fill="url(#tardis_win)"/><line x1="68.1" y1="71.3" x2="70.1" y2="71.3" stroke="#ffffff" stroke-width="1.0" stroke-linecap="round" opacity=".35"/><rect x="66.7" y="81.1" width="8.0" height="9.8" rx="0.9" fill="url(#tardis_win)"/><line x1="68.1" y1="82.7" x2="70.1" y2="82.7" stroke="#ffffff" stroke-width="1.0" stroke-linecap="round" opacity=".35"/><rect x="76.2" y="69.7" width="8.0" height="9.8" rx="0.9" fill="url(#tardis_win)"/><line x1="77.6" y1="71.3" x2="79.6" y2="71.3" stroke="#ffffff" stroke-width="1.0" stroke-linecap="round" opacity=".35"/><rect x="76.2" y="81.1" width="8.0" height="9.8" rx="0.9" fill="url(#tardis_win)"/><line x1="77.6" y1="82.7" x2="79.6" y2="82.7" stroke="#ffffff" stroke-width="1.0" stroke-linecap="round" opacity=".35"/><rect x="85.7" y="69.7" width="8.0" height="9.8" rx="0.9" fill="url(#tardis_win)"/><line x1="87.1" y1="71.3" x2="89.1" y2="71.3" stroke="#ffffff" stroke-width="1.0" stroke-linecap="round" opacity=".35"/><rect x="85.7" y="81.1" width="8.0" height="9.8" rx="0.9" fill="url(#tardis_win)"/><line x1="87.1" y1="82.7" x2="89.1" y2="82.7" stroke="#ffffff" stroke-width="1.0" stroke-linecap="round" opacity=".35"/><rect x="104.1" y="67.5" width="31.4" height="25.6" rx="1.5" fill="#4a6691" stroke="#06162b" stroke-width="1.9"/><rect x="106.3" y="69.7" width="8.0" height="9.8" rx="0.9" fill="url(#tardis_win)"/><line x1="107.7" y1="71.3" x2="109.7" y2="71.3" stroke="#ffffff" stroke-width="1.0" stroke-linecap="round" opacity=".35"/><rect x="106.3" y="81.1" width="8.0" height="9.8" rx="0.9" fill="url(#tardis_win)"/><line x1="107.7" y1="82.7" x2="109.7" y2="82.7" stroke="#ffffff" stroke-width="1.0" stroke-linecap="round" opacity=".35"/><rect x="115.8" y="69.7" width="8.0" height="9.8" rx="0.9" fill="url(#tardis_win)"/><line x1="117.2" y1="71.3" x2="119.2" y2="71.3" stroke="#ffffff" stroke-width="1.0" stroke-linecap="round" opacity=".35"/><rect x="115.8" y="81.1" width="8.0" height="9.8" rx="0.9" fill="url(#tardis_win)"/><line x1="117.2" y1="82.7" x2="119.2" y2="82.7" stroke="#ffffff" stroke-width="1.0" stroke-linecap="round" opacity=".35"/><rect x="125.3" y="69.7" width="8.0" height="9.8" rx="0.9" fill="url(#tardis_win)"/><line x1="126.7" y1="71.3" x2="128.7" y2="71.3" stroke="#ffffff" stroke-width="1.0" stroke-linecap="round" opacity=".35"/><rect x="125.3" y="81.1" width="8.0" height="9.8" rx="0.9" fill="url(#tardis_win)"/><line x1="126.7" y1="82.7" x2="128.7" y2="82.7" stroke="#ffffff" stroke-width="1.0" stroke-linecap="round" opacity=".35"/>
+      <rect x="64.5" y="98.0" width="31.4" height="23.0" rx="1.4" fill="#063366" stroke="#06162b" stroke-width="1.6"/>
+      <line x1="66.5" y1="119.8" x2="94.0" y2="119.8" stroke="#3684db" stroke-width="1.1" opacity=".48"/>
+      <rect x="68.5" y="101.2" width="23.4" height="16.4" rx="1.3" fill="#f4f7fb" stroke="#06162b" stroke-width="1.3"/>
+      <g stroke="#112847" stroke-linecap="round">
+        <line x1="72.0" y1="105.0" x2="88.0" y2="105.0" stroke-width="1.5"/>
+        <line x1="73.5" y1="108.3" x2="86.5" y2="108.3" stroke-width="1.2"/>
+        <line x1="72.2" y1="111.5" x2="87.8" y2="111.5" stroke-width="1.3"/>
+        <line x1="74.5" y1="114.6" x2="85.5" y2="114.6" stroke-width="1.1"/>
+      </g>
+      <rect x="96.0" y="106.5" width="2.2" height="7.5" rx="1.0" fill="#dce6f2" stroke="#06162b" stroke-width="0.9"/>
+
+      <rect x="104.1" y="98.0" width="31.4" height="23.0" rx="1.4" fill="#063366" stroke="#06162b" stroke-width="1.6"/>
+      <line x1="106.1" y1="119.8" x2="133.6" y2="119.8" stroke="#3684db" stroke-width="1.1" opacity=".48"/>
+      <circle cx="119.8" cy="109.5" r="7.2" fill="#091a33" stroke="#eef4fc" stroke-width="1.5"/>
+      <path d="M119.8 104.2 L121.7 107.6 L125.1 109.5 L121.7 111.4 L119.8 114.8 L117.9 111.4 L114.5 109.5 L117.9 107.6 Z"
+            fill="#f4f8ff"/>
+      <circle cx="106.8" cy="109.5" r="1.5" fill="#dce6f2" stroke="#06162b" stroke-width="0.8"/>
+    <rect x="64.5" y="125.5" width="31.4" height="16.5" rx="1.4" fill="#073569" stroke="#06162b" stroke-width="1.6"/><line x1="66.5" y1="140.7" x2="93.9" y2="140.7" stroke="#3684db" stroke-width="1.1" opacity=".48"/><rect x="64.5" y="145.5" width="31.4" height="16.5" rx="1.4" fill="#073569" stroke="#06162b" stroke-width="1.6"/><line x1="66.5" y1="160.7" x2="93.9" y2="160.7" stroke="#3684db" stroke-width="1.1" opacity=".48"/><rect x="104.1" y="125.5" width="31.4" height="16.5" rx="1.4" fill="#073569" stroke="#06162b" stroke-width="1.6"/><line x1="106.1" y1="140.7" x2="133.5" y2="140.7" stroke="#3684db" stroke-width="1.1" opacity=".48"/><rect x="104.1" y="145.5" width="31.4" height="16.5" rx="1.4" fill="#073569" stroke="#06162b" stroke-width="1.6"/><line x1="106.1" y1="160.7" x2="133.5" y2="160.7" stroke="#3684db" stroke-width="1.1" opacity=".48"/><g transform="translate(170.0,34.0) scale(1.02)"><path d="M-11 3 H-3 L-11 11 H-3" fill="none" stroke="#7c86d9" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M0 -9 H11 L0 3 H11" fill="none" stroke="#7c86d9" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></g></svg>

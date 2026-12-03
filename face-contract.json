@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "_comment": "Canonical face states and phosphor palette for Ayra Pet on macOS.",
+  "states": [
+    {"name": "idle",      "priority": 10, "phosphor": "#ffb02e", "roam": true,  "bob": 5},
+    {"name": "listening", "priority": 20, "phosphor": "#3fe0f0", "roam": false, "bob": 3},
+    {"name": "thinking",  "priority": 30, "phosphor": "#b48cff", "roam": false, "bob": 3.5},
+    {"name": "talking",   "priority": 40, "phosphor": "#ff9142", "roam": false, "bob": 2},
+    {"name": "error",     "priority": 60, "phosphor": "#ff5566", "roam": false, "bob": 6},
+    {"name": "sleeping",  "priority": 50, "phosphor": "#7c86d9", "roam": false, "bob": 1.5, "fallback": "idle"},
+    {"name": "offline",   "priority": 70, "phosphor": "#8a8f98", "roam": false, "bob": 0,   "fallback": "error"}
+  ],
+  "liveness": {
+    "stale_active_seconds": 180,
+    "unreachable_seconds": 300,
+    "heartbeat_seconds": 90
+  }
+}

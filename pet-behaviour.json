@@ -1,0 +1,81 @@
+{
+  "_comment": "Ayra Pet — macOS behaviour configuration. Re-read live on file changes.",
+  "avoid": {
+    "front_window": 85,
+    "other_windows": 25,
+    "reading_area": 75,
+    "cursor": 80,
+    "bubble_clipped": 80,
+    "menubar_notch": 70,
+    "dock": 45,
+    "drag_origin": 90
+  },
+  "drag": {
+    "resume_seconds": 15,
+    "origin_radius_pct": 15,
+    "origin_decay_seconds": 600
+  },
+  "motion": {
+    "frame_ms": 16,
+    "speed_pt_s": 25,
+    "pause_min_s": 2.0,
+    "pause_max_s": 5.0,
+    "candidates": 64,
+    "pick_from_best": 4,
+    "roam_always": false,
+    "roam_enabled": true
+  },
+  "pet": {
+    "size_pt": 96,
+    "opacity_pct": 100,
+    "window_level": "status",
+    "skin": "cassette"
+  },
+  "bubble": {
+    "width_pt": 300,
+    "max_height_pt": 130,
+    "gap_pt": 10,
+    "pad_pt": 10,
+    "row_gap_pt": 6,
+    "label_w_pt": 38,
+    "nub_pt": 7,
+    "font_pt": 11,
+    "label_font_pt": 8,
+    "radius_pt": 12,
+    "enabled": true
+  },
+  "window_sample_hz": 2,
+  "chat": {
+    "width_pt": 420,
+    "min_height_pt": 52,
+    "max_height_pt": 320,
+    "gap_pt": 10,
+    "radius_pt": 16,
+    "state_hold_seconds": 5
+  },
+  "agent": {
+    "mode": "auto",
+    "chat_only": false,
+    "reasoning_effort": "low"
+  },
+  "voice": {
+    "enabled": true,
+    "speak_replies": false,
+    "open_apps": true,
+    "locale": "en-US"
+  },
+  "model": {
+    "provider": "ollama",
+    "model_name": "qwen2.5:7b",
+    "fallback_provider": "",
+    "fallback_model": "",
+    "temperature": 0.7,
+    "max_tokens": 1024,
+    "top_p": 1.0,
+    "system_prompt": "You are Ayra, a helpful desktop pet living on macOS. Keep replies concise, clear, and practical.",
+    "num_ctx": 4096,
+    "router": {
+      "enabled": false
+    }
+  }
+}

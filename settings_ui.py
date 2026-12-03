@@ -1,0 +1,424 @@
+#!/usr/bin/env python3
+"""Settings window for the macOS Ayra pet.
+
+Deliberately schema-driven. SCHEMA below is the single description of every
+setting - label, where it lives in pet-behaviour.json, what kind of control it
+gets and its range. The window is then generated in a loop, so adding a setting
+later is one line here rather than another hand-placed control. That is the same
+reason the pet's avoidance list is data rather than code: this surface exists to
+be tinkered with.
+
+Every control is continuous: dragging a slider retunes the live pet immediately.
+Save writes pet-behaviour.json; Revert re-reads it; Defaults restores DEFAULTS.
+"""
+import copy
+import json
+import os
+import tempfile
+from pathlib import Path
+
+import objc
+from AppKit import (
+    NSBezelStyleRounded, NSButton, NSButtonTypeSwitch, NSColor, NSFont,
+    NSMakeRect, NSMakeSize, NSPopUpButton, NSSecureTextField, NSScrollView,
+    NSSlider, NSTextField, NSTextView, NSView, NSWindow, NSWindowStyleMaskClosable,
+    NSWindowStyleMaskResizable, NSWindowStyleMaskTitled, NSBackingStoreBuffered,
+    NSApplication,
+)
+from Foundation import NSObject
+
+LEVEL_CHOICES = ["normal", "floating", "status", "screensaver"]
+
+# (label, key path in the JSON, kind, lo/choices, hi, display format)
+SCHEMA = [
+    ("Appearance", [
+        ("Pet size",               ("pet", "size_pt"),          "float", 48, 240, "%.0f pt"),
+        ("Opacity",                ("pet", "opacity_pct"),      "float", 20, 100, "%.0f %%"),
+        ("Stacking level",         ("pet", "window_level"),     "choice", LEVEL_CHOICES, None, None),
+        ("Show transcript bubble", ("bubble", "enabled"),       "bool", None, None, None),
+        ("Bubble width",           ("bubble", "width_pt"),      "float", 180, 620, "%.0f pt"),
+        ("Bubble max height",      ("bubble", "max_height_pt"), "float", 60, 320, "%.0f pt"),
+        ("Gap to pet",             ("bubble", "gap_pt"),        "float", 0, 40, "%.0f pt"),
+        ("Text size",              ("bubble", "font_pt"),       "float", 8, 22, "%.0f pt"),
+        ("Label size",             ("bubble", "label_font_pt"), "float", 6, 16, "%.0f pt"),
+    ]),
+    ("Motion", [
+        ("Roaming",                ("motion", "roam_enabled"),   "bool", None, None, None),
+        ("Roam speed",             ("motion", "speed_pt_s"),    "float", 10, 300, "%.0f pt/s"),
+        ("Frame time",             ("motion", "frame_ms"),      "float", 8, 120, "%.0f ms"),
+        ("Pause min",              ("motion", "pause_min_s"),   "float", 0, 10, "%.1f s"),
+        ("Pause max",              ("motion", "pause_max_s"),   "float", 0, 20, "%.1f s"),
+        ("Candidates scored",      ("motion", "candidates"),    "int", 8, 200, "%.0f"),
+        ("Pick from best",         ("motion", "pick_from_best"), "int", 1, 40, "%.0f"),
+        ("Roam in every state",    ("motion", "roam_always"),   "bool", None, None, None),
+        ("Window sampling",        ("window_sample_hz",),       "float", 0.2, 10, "%.1f Hz"),
+    ]),
+    ("Avoidance  —  0 means ignore; nothing here is ever a hard block", [
+        ("Front window",           ("avoid", "front_window"),   "float", 0, 100, "%.0f %%"),
+        ("Other windows",          ("avoid", "other_windows"),  "float", 0, 100, "%.0f %%"),
+        ("Reading area / text",    ("avoid", "reading_area"),   "float", 0, 100, "%.0f %%"),
+        ("Cursor / pointer",       ("avoid", "cursor"),         "float", 0, 100, "%.0f %%"),
+        ("Bubble would clip",      ("avoid", "bubble_clipped"), "float", 0, 100, "%.0f %%"),
+        ("Menubar / notch",        ("avoid", "menubar_notch"),  "float", 0, 100, "%.0f %%"),
+        ("Dock",                   ("avoid", "dock"),           "float", 0, 100, "%.0f %%"),
+        ("Dragged-away-from spot", ("avoid", "drag_origin"),    "float", 0, 100, "%.0f %%"),
+    ]),
+    ("Drag", [
+        ("Hold after drop",        ("drag", "resume_seconds"),       "float", 0, 120, "%.0f s"),
+        ("Origin radius",          ("drag", "origin_radius_pct"),    "float", 0, 60, "%.0f %%"),
+        ("Origin fades over",      ("drag", "origin_decay_seconds"), "float", 10, 3600, "%.0f s"),
+    ]),
+    ("Voice", [
+        ("Voice mode",             ("voice", "enabled"),        "bool", None, None, None),
+        ("Speak replies",          ("voice", "speak_replies"),  "bool", None, None, None),
+        ("Open apps by voice",     ("voice", "open_apps"),      "bool", None, None, None),
+        ("Language",               ("voice", "locale"),         "choice", ["en-US", "de-DE", "fr-FR", "es-ES", "tr-TR", "ja-JP"], None, None),
+    ]),
+]
+
+DEFAULTS = {
+    "avoid": {"front_window": 85, "other_windows": 25, "reading_area": 75, "cursor": 80,
+              "bubble_clipped": 80, "menubar_notch": 70, "dock": 45, "drag_origin": 90},
+    "drag": {"resume_seconds": 15, "origin_radius_pct": 15, "origin_decay_seconds": 600},
+    "motion": {"frame_ms": 16, "speed_pt_s": 25, "pause_min_s": 2.0, "pause_max_s": 5.0,
+               "candidates": 64, "pick_from_best": 4, "roam_always": False,
+               "roam_enabled": True},
+    "pet": {"size_pt": 96, "opacity_pct": 100, "window_level": "status", "skin": "cassette"},
+    "bubble": {"enabled": True, "width_pt": 300, "max_height_pt": 130, "gap_pt": 10,
+               "pad_pt": 10, "row_gap_pt": 6, "label_w_pt": 38, "nub_pt": 7,
+               "font_pt": 11, "label_font_pt": 8},
+    "window_sample_hz": 2,
+    "voice": {"enabled": True, "speak_replies": False, "open_apps": True, "locale": "en-US"},
+}
+
+
+def dig(data, path, default=None):
+    node = data
+    for key in path:
+        if not isinstance(node, dict) or key not in node:
+            return default
+        node = node[key]
+    return node
+
+
+def plant(data, path, value):
+    node = data
+    for key in path[:-1]:
+        node = node.setdefault(key, {})
+    node[path[-1]] = value
+
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+
+def _allowed_write_roots():
+    return (
+        HERE,
+        os.path.expanduser("~/Library/Application Support/AyraPet"),
+        tempfile.gettempdir(),
+    )
+
+
+def write_config_file(path, data):
+    """Write `pet-behaviour.json` atomically inside allowed roots."""
+    if "\x00" in str(path):
+        raise ValueError(f"bad config path: {path!r}")
+    target = Path(path).resolve()
+    allowed = [Path(root).resolve() for root in _allowed_write_roots()]
+    if not any(target == root or str(target).startswith(str(root) + os.sep)
+               for root in allowed):
+        raise ValueError(f"refusing config write outside allowed dirs: {target}")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    tmp = target.with_name(target.name + ".tmp")
+    # ensure_ascii=False: the file is hand-edited and lives in git, and the
+    # default escapes every em-dash in the comments to —. That made the
+    # config churn between two representations depending on whether a human or
+    # the app wrote it last.
+    tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n",
+                   encoding="utf-8")
+    os.replace(str(tmp), str(target))
+    return str(target)
+
+
+ROW_H = 30
+LABEL_W = 190
+CTRL_W = 250
+READ_W = 74
+PAD = 18
+WIDTH = PAD * 2 + LABEL_W + 10 + CTRL_W + 10 + READ_W
+
+
+def deep_update(target, source):
+    """Write every key of `source` into `target`, descending into dicts, and
+    leave what `source` does not name untouched."""
+    for key, value in source.items():
+        if isinstance(value, dict) and isinstance(target.get(key), dict):
+            deep_update(target[key], value)
+        else:
+            target[key] = copy.deepcopy(value)
+    return target
+
+
+class SchemaWindow(NSObject):
+    """Base for any schema-driven settings window. A subclass sets SCHEMA/DEFAULTS/
+    TITLE as class attributes; construction, control creation, change handling, and
+    save/revert/defaults are all here once. Hooks let a subclass special-case one
+    field kind without the base class knowing what that field is for —
+    model_ui.ModelWindow uses them for the API-key field, which must never touch
+    pet-behaviour.json — and extra_buttons() lets a subclass add controls to the
+    button bar (ModelWindow's "Test connection", for example)."""
+
+    SCHEMA = []
+    DEFAULTS = {}
+    TITLE = "Ayra pet"
+
+    def initWithConfig_onChange_(self, cfg, on_change):
+        self = objc.super(SchemaWindow, self).init()
+        if self is None:
+            return None
+        self.cfg = cfg
+        self.on_change = on_change
+        self.fields = []                 # flat list; a control's tag indexes it
+        self.build()
+        return self
+
+    @objc.python_method
+    def load_secret_value(self, path):
+        return ""
+
+    @objc.python_method
+    def save_secret_value(self, path, value):
+        pass
+
+    @objc.python_method
+    def on_field_changed(self, path, value):
+        pass
+
+    @objc.python_method
+    def extra_buttons(self, canvas):
+        return
+
+    # ---------- construction ----------
+    @objc.python_method
+    def label(self, text, x, y, w, bold=False, grey=False):
+        field = NSTextField.alloc().initWithFrame_(NSMakeRect(x, y, w, 18))
+        field.setStringValue_(text)
+        field.setBezeled_(False); field.setDrawsBackground_(False)
+        field.setEditable_(False); field.setSelectable_(False)
+        size = 12 if not bold else 13
+        field.setFont_(NSFont.boldSystemFontOfSize_(size) if bold
+                       else NSFont.systemFontOfSize_(size))
+        if grey:
+            field.setTextColor_(NSColor.secondaryLabelColor())
+        return field
+
+    @objc.python_method
+    def build(self):
+        rows = sum(len(items) for _, items in self.SCHEMA) + len(self.SCHEMA) * 2
+        # 96, not 70: the button bar sits at y=16 and a subclass may put a
+        # wrapped status line above it (ModelWindow does, at y=52..86).
+        height = rows * ROW_H + 96
+        canvas = NSView.alloc().initWithFrame_(NSMakeRect(0, 0, WIDTH, height))
+        y = height - 30
+
+        for section, items in self.SCHEMA:
+            canvas.addSubview_(self.label(section, PAD, y, WIDTH - PAD * 2, bold=True))
+            y -= ROW_H
+            for (text, path, kind, lo, hi, fmt) in items:
+                canvas.addSubview_(self.label(text, PAD, y + 3, LABEL_W))
+                x = PAD + LABEL_W + 10
+                tag = len(self.fields)
+                if kind == "secret":
+                    value = self.load_secret_value(path)
+                else:
+                    value = dig(self.cfg.data, path, dig(self.DEFAULTS, path))
+                readout = None
+
+                if kind in ("float", "int"):
+                    ctl = NSSlider.alloc().initWithFrame_(NSMakeRect(x, y, CTRL_W, 22))
+                    ctl.setMinValue_(float(lo)); ctl.setMaxValue_(float(hi))
+                    ctl.setFloatValue_(float(value if value is not None else lo))
+                    ctl.setContinuous_(True)          # retune the live pet as you drag
+                    readout = self.label(fmt % float(value or 0),
+                                         x + CTRL_W + 10, y + 3, READ_W, grey=True)
+                    canvas.addSubview_(readout)
+                elif kind == "bool":
+                    ctl = NSButton.alloc().initWithFrame_(NSMakeRect(x, y, CTRL_W, 22))
+                    ctl.setButtonType_(NSButtonTypeSwitch)
+                    ctl.setTitle_("")
+                    ctl.setState_(1 if value else 0)
+                elif kind == "choice":
+                    ctl = NSPopUpButton.alloc().initWithFrame_pullsDown_(
+                        NSMakeRect(x, y - 2, CTRL_W, 26), False)
+                    ctl.addItemsWithTitles_(list(lo))
+                    if value in lo:
+                        ctl.selectItemWithTitle_(value)
+                elif kind == "secret":
+                    ctl = NSSecureTextField.alloc().initWithFrame_(NSMakeRect(x, y, CTRL_W, 22))
+                    ctl.setStringValue_(str(value or ""))
+                elif kind == "text_multiline":
+                    ctl = NSTextView.alloc().initWithFrame_(NSMakeRect(x, y - 40, CTRL_W, 62))
+                    ctl.setString_(str(value or ""))
+                    ctl.setFont_(NSFont.systemFontOfSize_(11))
+                else:                                  # text
+                    ctl = NSTextField.alloc().initWithFrame_(NSMakeRect(x, y, CTRL_W, 22))
+                    ctl.setStringValue_(str(value or ""))
+                    ctl.setFont_(NSFont.monospacedSystemFontOfSize_weight_(11, 0))
+
+                if kind != "text_multiline":
+                    ctl.setTag_(tag)
+                    ctl.setTarget_(self)
+                    ctl.setAction_(b"changed:")
+                canvas.addSubview_(ctl)
+                self.fields.append({"path": path, "kind": kind, "fmt": fmt,
+                                    "ctl": ctl, "readout": readout, "choices": lo})
+                y -= (ROW_H + 40) if kind == "text_multiline" else ROW_H
+            y -= ROW_H // 2
+
+        # buttons
+        bar = 16
+        for title, sel, bx in (("Defaults", b"defaults:", PAD),
+                               ("Revert", b"revert:", PAD + 110),
+                               ("Save", b"save:", WIDTH - PAD - 100)):
+            button = NSButton.alloc().initWithFrame_(NSMakeRect(bx, bar, 100, 30))
+            button.setTitle_(title); button.setBezelStyle_(NSBezelStyleRounded)
+            button.setTarget_(self); button.setAction_(sel)
+            canvas.addSubview_(button)
+        self.extra_buttons(canvas)
+
+        scroll = NSScrollView.alloc().initWithFrame_(
+            NSMakeRect(0, 0, WIDTH, min(height, 760)))
+        scroll.setHasVerticalScroller_(True)
+        scroll.setDocumentView_(canvas)
+
+        self.window = NSWindow.alloc().initWithContentRect_styleMask_backing_defer_(
+            NSMakeRect(0, 0, WIDTH, min(height, 760)),
+            NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable,
+            NSBackingStoreBuffered, False)
+        self.window.setTitle_(self.TITLE)
+        self.window.setContentView_(scroll)
+        self.window.center()
+        self.window.setReleasedWhenClosed_(False)
+
+    # ---------- actions ----------
+    def changed_(self, sender):
+        field = self.fields[sender.tag()]
+        kind = field["kind"]
+        if kind == "float":
+            value = float(sender.floatValue())
+        elif kind == "int":
+            value = int(round(sender.floatValue()))
+        elif kind == "bool":
+            value = bool(sender.state())
+        elif kind == "choice":
+            value = str(sender.titleOfSelectedItem())
+        else:                                          # text, secret
+            value = str(sender.stringValue())
+
+        if kind == "secret":
+            self.save_secret_value(field["path"], value)
+        else:
+            plant(self.cfg.data, field["path"], value)
+        if field["readout"] is not None:
+            field["readout"].setStringValue_(field["fmt"] % float(value))
+        self.on_field_changed(field["path"], value)
+        self.on_change()
+
+    @objc.python_method
+    def refresh(self):
+        for field in self.fields:
+            kind, ctl = field["kind"], field["ctl"]
+            if kind == "secret":
+                ctl.setStringValue_(self.load_secret_value(field["path"]))
+                continue
+            value = dig(self.cfg.data, field["path"], dig(self.DEFAULTS, field["path"]))
+            if kind in ("float", "int"):
+                ctl.setFloatValue_(float(value or 0))
+                field["readout"].setStringValue_(field["fmt"] % float(value or 0))
+            elif kind == "bool":
+                ctl.setState_(1 if value else 0)
+            elif kind == "choice":
+                if value in field["choices"]:
+                    ctl.selectItemWithTitle_(value)
+            elif kind == "text_multiline":
+                ctl.setString_(str(value or ""))
+            else:
+                ctl.setStringValue_(str(value or ""))
+        self.on_change()
+
+    def defaults_(self, sender):
+        # Merge, do not replace: DEFAULTS names only the keys this window
+        # edits. Replacing cfg.data wholesale erased everything else — the
+        # model, the agent mode, the chat geometry — with one click.
+        self.cfg.data = deep_update(copy.deepcopy(self.cfg.data), self.DEFAULTS)
+        self.refresh()
+
+    def revert_(self, sender):
+        self.cfg._mtime = 0
+        self.cfg.reload()
+        self.refresh()
+
+    @objc.python_method
+    def report(self, message):
+        """Say what happened. The base class only has the log; a subclass with
+        somewhere on screen to put it overrides this."""
+        print(f"[ayra-pet] {self.TITLE}: {message}", flush=True)
+
+    def save_(self, sender):
+        # Commit whatever is still being edited. A focused field keeps its text
+        # in the window's field editor, so reading stringValue() without this
+        # returns the value from BEFORE the user typed — which is one way a
+        # freshly pasted key gets saved as empty.
+        if self.window is not None:
+            self.window.makeFirstResponder_(None)
+
+        secret_len = None
+        for field in self.fields:
+            if field["kind"] == "text_multiline":
+                plant(self.cfg.data, field["path"], str(field["ctl"].string()))
+            elif field["kind"] == "secret":
+                # Keychain-backed and deliberately absent from the JSON, so Save
+                # has to write it explicitly. It used to persist ONLY as a side
+                # effect of the field's changed: action firing; when that did not
+                # happen Save reported success and stored nothing, and the chat
+                # went on answering "No API key set" (live, 2026-09-06).
+                value = str(field["ctl"].stringValue())
+                self.save_secret_value(field["path"], value)
+                secret_len = len(value)
+
+        try:
+            write_config_file(self.cfg.path, self.cfg.data)
+            # We just wrote the file ourselves; adopt its mtime so the watcher
+            # does not immediately re-read what it already has.
+            self.cfg._mtime = 0
+            self.cfg.reload()
+        except Exception as exc:
+            self.report(f"save failed: {exc}")
+            return
+
+        if secret_len is None:
+            self.report("saved")
+        elif secret_len:
+            # The length, never the value. A key that pasted short is the
+            # difference between working and not, and "6 dots" is unreadable —
+            # this makes the truncation visible instead of a mystery.
+            self.report(f"saved — API key stored ({secret_len} chars)")
+        else:
+            self.report("saved — API key cleared")
+
+    @objc.python_method
+    def show(self):
+        # Re-read before showing. The window is built once and reused
+        # (openModel_/openSettings_ keep the instance), so a field populated
+        # when no key existed would otherwise stay empty forever — and now that
+        # Save writes secrets, saving that stale empty field would DELETE a key
+        # stored since.
+        self.refresh()
+        NSApplication.sharedApplication().activateIgnoringOtherApps_(True)
+        self.window.makeKeyAndOrderFront_(None)
+
+
+class SettingsWindow(SchemaWindow):
+    SCHEMA = SCHEMA
+    DEFAULTS = DEFAULTS
+    TITLE = "Ayra pet — Settings"
