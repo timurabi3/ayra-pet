@@ -1,73 +1,182 @@
-# Ayra Pet for macOS
+<div align="center">
 
-**Nine desktop companions. Seven live phosphor states. Native Apple Silicon AppKit Liquid Glass, computer use, macOS voice mode, and multi-provider AI.**
+<a href="https://ayrapet.xyz/">
+  <img src="docs/media/hero-showcase.gif" alt="Ayra Pet for macOS — Nine companions, one real Mac agent" width="860" />
+</a>
 
-Ayra Pet is a non-activating macOS desktop companion (`NSPanel` + `NSVisualEffectView` Liquid Glass) that roams unobtrusively around your open windows, shifts smoothly between 7 live state expressions, and opens into a frosted chat & agent cloud on click.
+<br />
+<br />
 
-- **Website:** [https://ayrapet.xyz/](https://ayrapet.xyz/)
-- **Latest macOS Installer:** [**Download `AyraPet-v1.1.1-macOS.dmg`**](https://github.com/timurabi3/ayra-pet/releases/latest/download/AyraPet-v1.1.1-macOS.dmg)
+# Ayra Pet
 
----
+**A cute little desktop companion for macOS — backed by a real local AI agent.**
 
-## Core Capabilities
+<br />
 
-- **Desktop Control & Computer Use:** Read on-screen window accessibility trees (`screen_read`), capture screenshots (`screenshot`), click UI controls (`ui_click`), type (`ui_type`), send shortcuts (`ui_key`), open apps (`app_open`), run shell commands (`shell` / `shell_start`), edit files safely, search the web via DuckDuckGo (`web_search`), schedule background tasks, and delegate parallel read-only subtasks (`delegate`) — gated by `Auto`, `Ask`, and `Read-only` permission modes plus a first-look screen consent prompt and built-in secret/system safety denylist.
-- **Native macOS Voice Mode:** On-device Speech recognition and `AVFoundation` voice replies (`en-US`, `de-DE`, `fr-FR`, `es-ES`, `tr-TR`, `ja-JP`) with instant partial-transcript app launching (`"open Safari"`, `"open Finder"`) and hands-free spoken chat.
-- **Multi-Provider Streaming & Keychain Security:** Bring your own API key (stored exclusively in macOS Keychain under `ayra-pet-mac`) or run locally via Ollama:
-  - **Anthropic** (Claude with streaming, tools & vision)
-  - **OpenAI** (GPT with streaming, tools & vision)
-  - **Google Gemini** (streaming SSE, function calling & vision)
-  - **DeepSeek** (streaming, reasoning & tools)
-  - **OpenRouter** (streaming, tools & vision)
-  - **GLM / Z.ai** (streaming & tools)
-  - **Ollama** (100% local on-device inference, zero API key required)
-- **Built-in Auto-Updater (`Settings… → Updates`):** Configure automatic checks (`startup` / `daily` / `weekly`), optional silent auto-install, or trigger one-click **Check for Updates / Install** with HTTPS GitHub Release verification, SHA-256 checksum checks, and `codesign` validation before atomic app swap & relaunch.
-- **Zero Telemetry / Standalone:** Pure local macOS app — no cloud account, no analytics, no hardcoded keys.
+<a href="https://github.com/timurabi3/ayra-pet/releases/download/v1.1.1/AyraPet-v1.1.1-macOS.dmg">
+  <img src="docs/media/btn-download.svg" alt="Download Ayra Pet for macOS (v1.1.1 DMG)" height="58" />
+</a>
+&nbsp;&nbsp;
+<a href="https://ayrapet.xyz/">
+  <img src="docs/media/btn-website.svg" alt="Explore Live Showcase at ayrapet.xyz" height="58" />
+</a>
 
----
+<br />
+<br />
 
-## 9 Companion Skins × 7 Contract States
+`macOS 14+ (Apple Silicon)` &nbsp;·&nbsp; `Native AppKit Liquid Glass` &nbsp;·&nbsp; `34 Local Tools` &nbsp;·&nbsp; `Zero Telemetry` &nbsp;·&nbsp; `MIT`
 
-![Ayra Pet 9 skins across 7 states (Dark)](docs/showcase-dark.png)
+</div>
 
-<details>
-<summary>Light-background render verification (9 skins × 7 states)</summary>
-
-![Ayra Pet 9 skins across 7 states (Light)](docs/showcase-light.png)
-
-</details>
-
-| Skin | Highlights |
-|---|---|
-| **Pikachu** | Default electric companion with lightning tail, paw detail, and state collar charm |
-| **Cassette** | Original warm retro CRT character with phosphor expressions and classic power LED |
-| **Clippy** | Expressive articulated chrome companion with arched eyebrows |
-| **Kirby** | Soft rose spherical character with glossy multi-tone kawaii eyes |
-| **Nyan Cat** | Floating frosted Pop-Tart sprite with continuous pastel rainbow trail |
-| **Tamagotchi** | Handheld teal keychain capsule with animated pixel-matrix character screen |
-| **Dalek** | Metallic bronze carapace with glowing eyestalk iris and domed sensor orbs |
-| **TARDIS** | Authentic St. John Ambulance Police Box + **custom 3D "bigger on the inside" portal open & fold-back close animations** |
-| **Hello Kitty** | Mirrored plush companion hugging Tiny Chum + **scoped crisp-white chat text & pink `[mic] off` pill styling** |
-
-### Hello Kitty Scoped Chat Bubble vs Default
-
-![Hello Kitty scoped white text and pink mic chip](docs/hellokitty-bubble.png)
+<br />
 
 ---
+
+<br />
+
+<div align="center">
+
+<table>
+  <tr>
+    <td align="center" width="33%">
+      <img src="docs/media/gif-skins.gif" alt="All 9 handcrafted desktop companions" width="100%" /><br />
+      <strong>9 Handcrafted Companions</strong><br />
+      <sub>Roams gently above your open windows without stealing focus.</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="docs/media/gif-states.gif" alt="7 live phosphor states" width="100%" /><br />
+      <strong>7 Live Phosphor States</strong><br />
+      <sub>Reacts in real time as it listens, thinks, speaks, or rests.</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="docs/media/gif-glass-chat.gif" alt="Liquid Glass chat and voice mode" width="100%" /><br />
+      <strong>Liquid Glass Chat &amp; Voice</strong><br />
+      <sub>Click to chat, speak in 6 languages, or run desktop tools.</sub>
+    </td>
+  </tr>
+</table>
+
+</div>
+
+<br />
+
+## Meet the Companions
+
+<div align="center">
+
+<table>
+  <tr>
+    <td align="center" width="11%">
+      <img src="assets/hellokitty/pet-idle.svg" width="64" height="64" alt="Hello Kitty" /><br />
+      <strong>Hello Kitty</strong><br />
+      <sub>Pink glass theme</sub>
+    </td>
+    <td align="center" width="11%">
+      <img src="assets/pikachu/pet-idle.svg" width="64" height="64" alt="Pikachu" /><br />
+      <strong>Pikachu</strong><br />
+      <sub>Default buddy</sub>
+    </td>
+    <td align="center" width="11%">
+      <img src="assets/kirby/pet-idle.svg" width="64" height="64" alt="Kirby" /><br />
+      <strong>Kirby</strong><br />
+      <sub>Soft rose puff</sub>
+    </td>
+    <td align="center" width="11%">
+      <img src="assets/nyancat/pet-idle.svg" width="64" height="64" alt="Nyan Cat" /><br />
+      <strong>Nyan Cat</strong><br />
+      <sub>Rainbow trail</sub>
+    </td>
+    <td align="center" width="11%">
+      <img src="assets/cassette/pet-idle.svg" width="64" height="64" alt="Cassette" /><br />
+      <strong>Cassette</strong><br />
+      <sub>Warm retro CRT</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center">
+      <img src="assets/tardis/pet-idle.svg" width="64" height="64" alt="TARDIS" /><br />
+      <strong>TARDIS</strong><br />
+      <sub>3D portal door</sub>
+    </td>
+    <td align="center">
+      <img src="assets/tamagotchi/pet-idle.svg" width="64" height="64" alt="Tamagotchi" /><br />
+      <strong>Tamagotchi</strong><br />
+      <sub>Pixel keychain</sub>
+    </td>
+    <td align="center">
+      <img src="assets/clippy/pet-idle.svg" width="64" height="64" alt="Clippy" /><br />
+      <strong>Clippy</strong><br />
+      <sub>Articulated wire</sub>
+    </td>
+    <td align="center">
+      <img src="assets/dalek/pet-idle.svg" width="64" height="64" alt="Dalek" /><br />
+      <strong>Dalek</strong><br />
+      <sub>Bronze carapace</sub>
+    </td>
+    <td align="center">
+      <a href="https://ayrapet.xyz/"><strong>Try all 9<br />interactive ↗</strong></a><br />
+      <sub>Drag, flick &amp; pat</sub>
+    </td>
+  </tr>
+</table>
+
+</div>
+
+<br />
+
+## What It Does
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>Real macOS Computer Use</h3>
+      Read open windows via Accessibility API, capture screenshots, click UI controls, type, launch apps, search the web, edit files, and run shell commands — protected by <code>Auto</code>, <code>Ask</code>, and <code>Read-only</code> permission gates plus a safety denylist.
+    </td>
+    <td width="50%" valign="top">
+      <h3>On-Device 6-Language Voice</h3>
+      Speak naturally in English, German, French, Spanish, Turkish, or Japanese using native macOS Speech &amp; <code>AVFoundation</code>. Instant partial-transcript commands like <em>“open Safari”</em> launch immediately.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>7 AI Providers + Local Ollama</h3>
+      Bring your own key — stored exclusively in <strong>macOS Keychain</strong> — for Anthropic, OpenAI, Google Gemini, DeepSeek, OpenRouter, or GLM/Z.ai. Or run 100% offline with <strong>Ollama</strong> and zero API keys.
+    </td>
+    <td width="50%" valign="top">
+      <h3>Native Signed Auto-Updater</h3>
+      One-click updates under <strong>Settings… → Updates</strong> with HTTPS GitHub Release verification, SHA-256 digest checks, and <code>codesign --verify</code> before atomic bundle swap. Zero telemetry, no accounts.
+    </td>
+  </tr>
+</table>
+
+<br />
 
 ## Install on macOS
 
-1. Download [**`AyraPet-v1.1.1-macOS.dmg`**](https://github.com/timurabi3/ayra-pet/releases/latest/download/AyraPet-v1.1.1-macOS.dmg).
-2. Open the `.dmg` and drag **Ayra Pet.app** to **Applications**.
-3. First launch (ad-hoc signed indie build):
-   - Right-click **Ayra Pet.app** in Applications → **Open** (or run `xattr -cr "/Applications/Ayra Pet.app"` in Terminal), then confirm **Open**.
-4. Right-click the pet anywhere on screen for **`Pets ▸`**, **`Agent mode ▸`**, **`Voice mode`**, **`Model…`**, or **`Settings…`**. Left-click the pet to toggle the Liquid Glass chat cloud.
+1. [**Download `AyraPet-v1.1.1-macOS.dmg`**](https://github.com/timurabi3/ayra-pet/releases/download/v1.1.1/AyraPet-v1.1.1-macOS.dmg) (`53.1 MB`).
+2. Open the disk image and drag **Ayra Pet.app** into **Applications**.
+3. First launch (ad-hoc signed indie release): right-click **Ayra Pet.app → Open** once, or clear quarantine in Terminal:
+   ```bash
+   xattr -cr "/Applications/Ayra Pet.app"
+   ```
+4. **Left-click** your pet to open the Liquid Glass chat cloud. **Right-click** anywhere on the pet for `Pets ▸`, `Agent mode ▸`, `Voice mode`, `Model…`, or `Settings…`.
 
-> On first launch, default settings are copied to `~/Library/Application Support/AyraPet/pet-behaviour.json`. Add any API key in **Model…** (stored in macOS Keychain) or point Ollama at a local model to start chatting right away.
+<details>
+<summary><strong>Verify SHA-256 Checksum &amp; All 9 × 7 State Sheets</strong></summary>
 
----
+```text
+SHA-256 (AyraPet-v1.1.1-macOS.dmg)
+d88c0fb30e4c2d9a16f9d486eeeb3ea6f54fcb5870efb69495e6a4c92d634286
+```
 
-## Build from Source
+![Hello Kitty scoped Liquid Glass chat bubble](docs/hellokitty-bubble.png)
+
+![All 9 skins across 7 phosphor states](docs/showcase-dark.png)
+
+</details>
+
+<details>
+<summary><strong>Build from Source</strong></summary>
 
 Requires macOS with Python 3.13+, PyObjC, `certifi`, and PyInstaller:
 
@@ -76,8 +185,23 @@ chmod +x packaging/build_dmg.sh
 ./packaging/build_dmg.sh
 ```
 
-The standalone bundle and disk image are emitted to `dist/Ayra Pet.app` and `dist/AyraPet-v1.0.0-macOS.dmg`.
+Outputs `dist/Ayra Pet.app` and `dist/AyraPet-v1.1.1-macOS.dmg`.
 
-## License
+</details>
 
-MIT
+<br />
+
+---
+
+<div align="center">
+
+<sub>Crafted by <strong>Timur Oral</strong> &nbsp;·&nbsp; <a href="https://ayrapet.xyz/">ayrapet.xyz</a> &nbsp;·&nbsp; <a href="https://github.com/timurabi3/ayra-pet/releases">Releases</a> &nbsp;·&nbsp; <a href="LICENSE">MIT License</a></sub>
+
+<br />
+<br />
+
+<a href="https://buymeacoffee.com/timurabi3">
+  <img src="docs/media/btn-coffee.svg" alt="Buy me a coffee" height="36" />
+</a>
+
+</div>
