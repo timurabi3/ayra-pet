@@ -261,9 +261,21 @@ class SchemaWindow(NSObject):
                 elif kind == "choice":
                     ctl = NSPopUpButton.alloc().initWithFrame_pullsDown_(
                         NSMakeRect(x, y - 2, CTRL_W, 26), False)
-                    ctl.addItemsWithTitles_(list(lo))
-                    if value in lo:
-                        ctl.selectItemWithTitle_(value)
+                    choice_pairs = []
+                    for entry in lo:
+                        if isinstance(entry, (tuple, list)) and len(entry) == 2:
+                            c_val, c_title = str(entry[0]), str(entry[1])
+                        else:
+                            c_val = str(entry)
+                            c_title = "(none)" if c_val == "" else c_val
+                        ctl.addItemWithTitle_(c_title)
+                        ctl.lastItem().setRepresentedObject_(c_val)
+                        choice_pairs.append((c_val, c_title))
+                    val_str = "" if value is None else str(value)
+                    for idx, (c_val, _) in enumerate(choice_pairs):
+                        if c_val == val_str:
+                            ctl.selectItemAtIndex_(idx)
+                            break
                 elif kind == "secret":
                     ctl = NSSecureTextField.alloc().initWithFrame_(NSMakeRect(x, y, CTRL_W, 22))
                     ctl.setStringValue_(str(value or ""))
@@ -288,10 +300,10 @@ class SchemaWindow(NSObject):
 
         # buttons
         bar = 16
-        for title, sel, bx in (("Defaults", b"defaults:", PAD),
-                               ("Revert", b"revert:", PAD + 110),
-                               ("Save", b"save:", WIDTH - PAD - 100)):
-            button = NSButton.alloc().initWithFrame_(NSMakeRect(bx, bar, 100, 30))
+        for title, sel, bx, bw in (("Defaults", b"defaults:", PAD, 82),
+                                   ("Revert", b"revert:", PAD + 88, 76),
+                                   ("Save", b"save:", WIDTH - PAD - 86, 86)):
+            button = NSButton.alloc().initWithFrame_(NSMakeRect(bx, bar, bw, 30))
             button.setTitle_(title); button.setBezelStyle_(NSBezelStyleRounded)
             button.setTarget_(self); button.setAction_(sel)
             canvas.addSubview_(button)
@@ -322,7 +334,11 @@ class SchemaWindow(NSObject):
         elif kind == "bool":
             value = bool(sender.state())
         elif kind == "choice":
-            value = str(sender.titleOfSelectedItem())
+            item = sender.selectedItem()
+            if item is not None and item.representedObject() is not None:
+                value = str(item.representedObject())
+            else:
+                value = str(sender.titleOfSelectedItem() or "")
         else:                                          # text, secret
             value = str(sender.stringValue())
 
@@ -349,8 +365,16 @@ class SchemaWindow(NSObject):
             elif kind == "bool":
                 ctl.setState_(1 if value else 0)
             elif kind == "choice":
-                if value in field["choices"]:
-                    ctl.selectItemWithTitle_(value)
+                val_str = "" if value is None else str(value)
+                for idx in range(ctl.numberOfItems()):
+                    item = ctl.itemAtIndex_(idx)
+                    rep = item.representedObject() if item is not None else None
+                    if rep is not None and str(rep) == val_str:
+                        ctl.selectItemAtIndex_(idx)
+                        break
+                else:
+                    if val_str in field["choices"]:
+                        ctl.selectItemWithTitle_(val_str)
             elif kind == "text_multiline":
                 ctl.setString_(str(value or ""))
             else:
@@ -387,6 +411,8 @@ class SchemaWindow(NSObject):
         for field in self.fields:
             if field["kind"] == "text_multiline":
                 plant(self.cfg.data, field["path"], str(field["ctl"].string()))
+            elif field["kind"] == "text":
+                plant(self.cfg.data, field["path"], str(field["ctl"].stringValue()).strip())
             elif field["kind"] == "secret":
                 # Keychain-backed and deliberately absent from the JSON, so Save
                 # has to write it explicitly. It used to persist ONLY as a side
@@ -406,6 +432,8 @@ class SchemaWindow(NSObject):
         except Exception as exc:
             self.report(f"save failed: {exc}")
             return
+
+        self.on_change()
 
         if secret_len is None:
             self.report("saved")
@@ -440,9 +468,19 @@ class SettingsWindow(SchemaWindow):
         self._update_busy = False
         self._update_lock = threading.Lock()
         self._last_check_result = None
+        self.on_open_model = None
+
+        model_btn = NSButton.alloc().initWithFrame_(
+            NSMakeRect(PAD + 172, 16, 116, 30))
+        model_btn.setTitle_("AI Model…")
+        model_btn.setBezelStyle_(NSBezelStyleRounded)
+        model_btn.setTarget_(self)
+        model_btn.setAction_(b"openModelFromSettings:")
+        canvas.addSubview_(model_btn)
+        self.model_button = model_btn
 
         button = NSButton.alloc().initWithFrame_(
-            NSMakeRect(WIDTH - 268, 16, 140, 30))
+            NSMakeRect(WIDTH - PAD - 86 - 152, 16, 146, 30))
         button.setTitle_("Check for Updates")
         button.setBezelStyle_(NSBezelStyleRounded)
         button.setTarget_(self)
@@ -485,6 +523,11 @@ class SettingsWindow(SchemaWindow):
                 f"Update available: v{release.version} (current v{updater.current_version()}) "
                 "— click Install to update."
             )
+
+    def openModelFromSettings_(self, sender):
+        cb = getattr(self, "on_open_model", None)
+        if cb is not None:
+            cb()
 
     def checkUpdates_(self, sender):
         if self._update_busy:

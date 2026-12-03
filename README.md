@@ -13,8 +13,8 @@
 
 <br />
 
-<a href="https://github.com/timurabi3/ayra-pet/releases/download/v1.1.1/AyraPet-v1.1.1-macOS.dmg">
-  <img src="docs/media/btn-download.svg" alt="Download Ayra Pet for macOS (v1.1.1 DMG)" height="58" />
+<a href="https://github.com/timurabi3/ayra-pet/releases/download/v1.1.2/AyraPet-v1.1.2-macOS.dmg">
+  <img src="docs/media/btn-download.svg" alt="Download Ayra Pet for macOS (v1.1.2 DMG)" height="58" />
 </a>
 &nbsp;&nbsp;
 <a href="https://ayrapet.xyz/">
@@ -153,20 +153,20 @@
 
 ## Install on macOS
 
-1. [**Download `AyraPet-v1.1.1-macOS.dmg`**](https://github.com/timurabi3/ayra-pet/releases/download/v1.1.1/AyraPet-v1.1.1-macOS.dmg) (`53.1 MB`).
+1. [**Download `AyraPet-v1.1.2-macOS.dmg`**](https://github.com/timurabi3/ayra-pet/releases/download/v1.1.2/AyraPet-v1.1.2-macOS.dmg) (`53.1 MB`).
 2. Open the disk image and drag **Ayra Pet.app** into **Applications**.
 3. First launch (ad-hoc signed indie release): right-click **Ayra Pet.app → Open** once, or clear quarantine in Terminal:
    ```bash
    xattr -cr "/Applications/Ayra Pet.app"
    ```
-4. **Left-click** your pet to open the Liquid Glass chat cloud. **Right-click** anywhere on the pet for `Pets ▸`, `Agent mode ▸`, `Voice mode`, `Model…`, or `Settings…`.
+4. **Left-click** your pet to open the Liquid Glass chat cloud. **Right-click** the pet or anywhere inside the chat bubble — or click the model dropdown / gear icon in the toolbar — for `Pets ▸`, `Agent mode ▸`, `Voice mode`, `AI Model & API Keys…`, or `Settings…`.
 
 <details>
 <summary><strong>Verify SHA-256 Checksum &amp; All 9 × 7 State Sheets</strong></summary>
 
 ```text
-SHA-256 (AyraPet-v1.1.1-macOS.dmg)
-d88c0fb30e4c2d9a16f9d486eeeb3ea6f54fcb5870efb69495e6a4c92d634286
+SHA-256 (AyraPet-v1.1.2-macOS.dmg)
+25c5e5e01b81b973d7bc1124e69eebccffec0ab45cb2196c0803f181cfe6371d
 ```
 
 ![Hello Kitty scoped Liquid Glass chat bubble](docs/hellokitty-bubble.png)
@@ -185,7 +185,7 @@ chmod +x packaging/build_dmg.sh
 ./packaging/build_dmg.sh
 ```
 
-Outputs `dist/Ayra Pet.app` and `dist/AyraPet-v1.1.1-macOS.dmg`.
+Outputs `dist/Ayra Pet.app` and `dist/AyraPet-v1.1.2-macOS.dmg`.
 
 </details>
 

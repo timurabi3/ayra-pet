@@ -1093,6 +1093,8 @@ class ChatBubbleView(NSView):
             if NSBezierPath.bezierPathWithRect_(frame).containsPoint_(point):
                 ctrl.remove_pending_attachment(index)
                 return
+        if ctrl is not None:
+            ctrl.show_menu(event, self)
 
     def paste_(self, sender):
         """Paste with files or an image becomes an attachment; a text paste
@@ -1213,3 +1215,10 @@ class PasteFieldEditor(NSTextView):
         if ctrl is not None and ctrl.paste_attachments_if_any():
             return
         objc.super(PasteFieldEditor, self).paste_(sender)
+
+    def menuForEvent_(self, event):
+        menu = objc.super(PasteFieldEditor, self).menuForEvent_(event)
+        ctrl = getattr(self, "chat_controller", None)
+        if ctrl is not None and hasattr(ctrl, "augment_text_context_menu"):
+            return ctrl.augment_text_context_menu(menu)
+        return menu

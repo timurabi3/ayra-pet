@@ -180,6 +180,7 @@ EFFORT_LEVELS = {
     "deepseek": ("low", "medium", "high", "max"),
     "openrouter": ("low", "medium", "high", "max"),
     "glm": ("low", "medium", "high", "max"),
+    "custom": ("low", "medium", "high", "max"),
     "ollama": ("low", "medium", "high", "max"),
 }
 DEFAULT_EFFORT = {
@@ -189,6 +190,7 @@ DEFAULT_EFFORT = {
     "deepseek": "high",
     "openrouter": "medium",
     "glm": "low",
+    "custom": "medium",
     "ollama": "medium",
 }
 EFFORT_TITLES = {"low": "Low — quick", "medium": "Medium",
@@ -244,7 +246,7 @@ def model_choices(model_cfg, has_key):
             seen.add((pid, model))
     for entry in providers.PROVIDERS:
         pid = entry["id"]
-        if pid == "ollama":
+        if pid in ("ollama", "custom"):
             continue
         if entry["needs_key"] and not has_key(pid):
             continue
@@ -264,6 +266,22 @@ def model_choices(model_cfg, has_key):
     if all(current) and current not in seen:
         rows.insert(0, (current[0], current[1], f"{current[1]} (current)"))
     return [(pid, model, label, (pid, model) == current) for pid, model, label in rows]
+
+
+def setup_provider_choices(has_key):
+    """[(provider, default_model, label)] for providers needing an API key or endpoint URL."""
+    import providers
+    rows = []
+    for entry in providers.PROVIDERS:
+        pid = entry["id"]
+        if pid == "custom":
+            rows.append((pid, entry.get("default_model") or "gpt-4o-mini",
+                         "Custom (OpenAI-compatible)…"))
+            continue
+        default_model = entry.get("default_model") or ""
+        if entry.get("needs_key") and default_model and not has_key(pid):
+            rows.append((pid, default_model, f"{entry['label']} · {default_model} (set API key…)"))
+    return rows
 
 
 def mode_label(chat_only):
@@ -463,9 +481,10 @@ class CloudControls(NSView):
         self.permission_button = self._button(b"cloudPermissionMenu:")
         self.new_chat_button = self._button(b"newConversation:")
         self.stop_button = self._button(b"cloudStop:")
+        self.settings_button = self._button(b"cloudSettingsMenu:")
         self._icons = (self.attach_button, self.workspace_button,
                        self.permission_button, self.new_chat_button,
-                       self.stop_button)
+                       self.stop_button, self.settings_button)
         return self
 
     def isFlipped(self):
@@ -663,6 +682,7 @@ class CloudControls(NSView):
         }[policy], f"Tool permissions: {policy_label}", colour)
         self._icon(self.new_chat_button, "plus.bubble", "New conversation", colour)
         self._icon(self.stop_button, "stop.fill", "Stop current turn", colour)
+        self._icon(self.settings_button, "gearshape", "AI Model & Settings", colour)
         self.set_running(bool(state.get("running")))
         self.layout_buttons()
 

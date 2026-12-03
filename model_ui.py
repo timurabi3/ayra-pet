@@ -13,16 +13,29 @@ import providers
 from settings_ui import PAD, SchemaWindow, dig, plant, WIDTH
 
 MODEL_SCHEMA = [
-    ("Provider", [
-        ("Provider",   ("model", "provider"),    "choice", providers.PROVIDER_IDS, None, None),
-        ("Model name", ("model", "model_name"),  "text",   None, None, None),
-        ("API key",    ("model", "api_key"),     "secret", None, None, None),
+    ("Provider & Credentials", [
+        ("Provider",           ("model", "provider"),    "choice", providers.PROVIDER_IDS, None, None),
+        ("Model name",         ("model", "model_name"),  "text",   None, None, None),
+        ("API key (Keychain)", ("model", "api_key"),     "secret", None, None, None),
+        ("Endpoint URL",       ("model", "base_url"),    "text",   None, None, None),
     ]),
-    ("Advanced", [
+    ("Reasoning & Fallback", [
+        ("Thinking effort",    ("agent", "reasoning_effort"),   "choice", [("", "(provider default)"), "low", "medium", "high", "max"], None, None),
+        ("Fallback provider",  ("model", "fallback_provider"),  "choice", [("", "(none)")] + list(providers.PROVIDER_IDS), None, None),
+        ("Fallback model",     ("model", "fallback_model"),     "text",   None, None, None),
+    ]),
+    ("Smart Model Router (Fast / Strong)", [
+        ("Auto-route Fast / Strong", ("model", "router", "enabled"),          "bool",   None, None, None),
+        ("Fast tier provider",       ("model", "router", "fast", "provider"), "choice", providers.PROVIDER_IDS, None, None),
+        ("Fast tier model",          ("model", "router", "fast", "model"),    "text",   None, None, None),
+        ("Strong tier provider",     ("model", "router", "strong", "provider"), "choice", providers.PROVIDER_IDS, None, None),
+        ("Strong tier model",        ("model", "router", "strong", "model"),  "text",   None, None, None),
+    ]),
+    ("Advanced Generation", [
         ("Temperature",      ("model", "temperature"),   "float", 0.0, 2.0, "%.2f"),
-        ("Max tokens",       ("model", "max_tokens"),    "int",   64, 4096, "%.0f"),
+        ("Max tokens",       ("model", "max_tokens"),    "int",   64, 16384, "%.0f"),
         ("Top P",            ("model", "top_p"),         "float", 0.0, 1.0, "%.2f"),
-        ("Context (Ollama)", ("model", "num_ctx"),       "int",   1024, 32768, "%.0f"),
+        ("Context (Ollama)", ("model", "num_ctx"),       "int",   1024, 65536, "%.0f"),
         ("System prompt",    ("model", "system_prompt"), "text_multiline", None, None, None),
     ]),
 ]
@@ -31,13 +44,24 @@ MODEL_DEFAULTS = {
     "model": {
         "provider": "anthropic",
         "model_name": "claude-sonnet-4-5",
+        "base_url": "",
+        "fallback_provider": "",
+        "fallback_model": "",
         "temperature": 0.7,
         "max_tokens": 1024,
         "top_p": 1.0,
         "num_ctx": providers.OLLAMA_DEFAULT_NUM_CTX,
         "system_prompt": ("You are Ayra, a helpful desktop pet living on macOS. "
                           "Keep replies concise, clear, and practical."),
-    }
+        "router": {
+            "enabled": False,
+            "fast": {"provider": "gemini", "model": "gemini-2.5-flash"},
+            "strong": {"provider": "anthropic", "model": "claude-sonnet-4-5"},
+        },
+    },
+    "agent": {
+        "reasoning_effort": "medium",
+    },
 }
 
 
@@ -104,8 +128,21 @@ class ModelWindow(SchemaWindow):
 
     @objc.python_method
     def extra_buttons(self, canvas):
+        placeholders = {
+            ("model", "model_name"): "e.g. claude-sonnet-4-5, gpt-4.1, qwen2.5:7b",
+            ("model", "api_key"): "Stored safely in macOS Keychain",
+            ("model", "base_url"): "Optional (Custom / Ollama URL, e.g. http://localhost:1234/v1)",
+            ("model", "fallback_model"): "Optional fallback model name",
+            ("model", "router", "fast", "model"): "e.g. gemini-2.5-flash",
+            ("model", "router", "strong", "model"): "e.g. claude-sonnet-4-5",
+        }
+        for field in self.fields:
+            hint = placeholders.get(field["path"])
+            if hint and hasattr(field["ctl"], "setPlaceholderString_"):
+                field["ctl"].setPlaceholderString_(hint)
+
         button = NSButton.alloc().initWithFrame_(
-            NSMakeRect(WIDTH - 218, 16, 100, 30))
+            NSMakeRect(WIDTH - PAD - 86 - 134, 16, 128, 30))
         button.setTitle_("Test connection")
         button.setBezelStyle_(NSBezelStyleRounded)
         button.setTarget_(self)
@@ -146,13 +183,22 @@ class ModelWindow(SchemaWindow):
                 value = float(ctl.floatValue())
             elif kind == "int":
                 value = int(round(ctl.floatValue()))
+            elif kind == "bool":
+                value = bool(ctl.state())
             elif kind == "choice":
-                value = str(ctl.titleOfSelectedItem())
+                item = ctl.selectedItem()
+                if item is not None and item.representedObject() is not None:
+                    value = str(item.representedObject())
+                else:
+                    value = str(ctl.titleOfSelectedItem() or "")
             elif kind == "text_multiline":
                 value = str(ctl.string())
             else:
                 value = str(ctl.stringValue())
-            live[path[-1]] = value
+            if len(path) == 2 and path[0] == "model":
+                live[path[1]] = value
+            elif path == ("agent", "reasoning_effort") and value:
+                live["reasoning_effort"] = value
         return live
 
     def testConnection_(self, sender):
@@ -160,11 +206,14 @@ class ModelWindow(SchemaWindow):
         provider = cfg.get("provider", "anthropic")
         key_field = next((f for f in self.fields if f["kind"] == "secret"), None)
         typed_key = str(key_field["ctl"].stringValue()) if key_field else ""
-        stored_key = providers.load_key(provider) if providers.needs_key(provider) else ""
+        stored_key = providers.load_key(provider) if (providers.needs_key(provider) or provider == "custom") else ""
         api_key = typed_key or stored_key
         source = ("typed in this window" if typed_key else
                   "stored in Keychain" if stored_key else "none")
-        key_note = f"{len(api_key)} chars" if providers.needs_key(provider) else "local"
+        if provider == "custom":
+            key_note = f"{len(api_key)} chars" if api_key else "no key (optional)"
+        else:
+            key_note = f"{len(api_key)} chars" if providers.needs_key(provider) else "local"
         self.test_status.setStringValue_(
             f"Testing {cfg.get('model_name', '?')} ({source}, {key_note})…")
         threading.Thread(target=self._run_test, args=(provider, cfg, api_key),

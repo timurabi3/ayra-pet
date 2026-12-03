@@ -1610,6 +1610,28 @@ class PetController(NSObject):
             item.setRepresentedObject_([provider, model])
             item.setState_(1 if checked else 0)
             menu.addItem_(item)
+        setup_rows = cloud_controls.setup_provider_choices(self._has_key)
+        if setup_rows:
+            menu.addItem_(NSMenuItem.separatorItem())
+            header = NSMenuItem.alloc().initWithTitle_action_keyEquivalent_(
+                "Configure Provider / Add API Key", None, "")
+            header.setEnabled_(False)
+            menu.addItem_(header)
+            for provider, model, label in setup_rows:
+                item = NSMenuItem.alloc().initWithTitle_action_keyEquivalent_(
+                    label, b"pickProviderSetup:", "")
+                item.setTarget_(self)
+                item.setRepresentedObject_([provider, model])
+                menu.addItem_(item)
+        menu.addItem_(NSMenuItem.separatorItem())
+        cfg_item = NSMenuItem.alloc().initWithTitle_action_keyEquivalent_(
+            "AI Model & API Keys…", b"openModel:", "")
+        cfg_item.setTarget_(self)
+        menu.addItem_(cfg_item)
+        settings_item = NSMenuItem.alloc().initWithTitle_action_keyEquivalent_(
+            "Settings…", b"openSettings:", "")
+        settings_item.setTarget_(self)
+        menu.addItem_(settings_item)
         self._pop_menu(menu, sender)
 
     def pickModel_(self, sender):
@@ -1619,6 +1641,40 @@ class PetController(NSObject):
         self._persist_config()
         self._refresh_cloud_controls()
         print(f"[ayra-pet] model: {provider} / {model}", flush=True)
+
+    def pickProviderSetup_(self, sender):
+        provider, model = (str(value) for value in list(sender.representedObject()))
+        plant(self.cfg.data, ("model", "provider"), provider)
+        if model:
+            plant(self.cfg.data, ("model", "model_name"), model)
+        self._persist_config()
+        self._on_model_changed()
+        self.openModel_(None)
+
+    def cloudSettingsMenu_(self, sender):
+        menu = NSMenu.alloc().init()
+        model_item = NSMenuItem.alloc().initWithTitle_action_keyEquivalent_(
+            "AI Model & API Keys…", b"openModel:", "")
+        model_item.setTarget_(self)
+        menu.addItem_(model_item)
+        settings_item = NSMenuItem.alloc().initWithTitle_action_keyEquivalent_(
+            "Settings…", b"openSettings:", "")
+        settings_item.setTarget_(self)
+        menu.addItem_(settings_item)
+        memory_item = NSMenuItem.alloc().initWithTitle_action_keyEquivalent_(
+            "Open memory", b"openMemory:", "")
+        memory_item.setTarget_(self)
+        menu.addItem_(memory_item)
+        upd_title = (
+            f"Update Available (v{self._available_update.version})…"
+            if getattr(self, "_available_update", None) is not None
+            else "Check for Updates…"
+        )
+        update_item = NSMenuItem.alloc().initWithTitle_action_keyEquivalent_(
+            upd_title, b"checkUpdatesMenu:", "")
+        update_item.setTarget_(self)
+        menu.addItem_(update_item)
+        self._pop_menu(menu, sender)
 
     def cloudToggleMode_(self, sender):
         self._set_chat_only(not bool((self.cfg.data.get("agent") or {}).get("chat_only")))
@@ -3325,6 +3381,68 @@ class PetController(NSObject):
             print(f"[ayra-pet] save failed: {exc}", flush=True)
 
     @objc.python_method
+    def _populate_pets_menu(self, menu):
+        pets_item = NSMenuItem.alloc().initWithTitle_action_keyEquivalent_("Pets", None, "")
+        pets_menu = NSMenu.alloc().init()
+        current_skin = self.cfg.get("pet", "skin", default=skins.DEFAULT_SKIN)
+        for skin in skins.SKINS:
+            item = NSMenuItem.alloc().initWithTitle_action_keyEquivalent_(
+                skin["label"], b"selectSkin:", "")
+            item.setTarget_(self)
+            item.setRepresentedObject_(skin["id"])
+            item.setState_(1 if skin["id"] == current_skin else 0)
+            pets_menu.addItem_(item)
+        pets_item.setSubmenu_(pets_menu)
+        menu.addItem_(pets_item)
+
+    @objc.python_method
+    def _populate_agent_menu(self, menu):
+        # How much the pet may do on its own. `auto` is the default and runs
+        # everything the denylist in permissions.py does not refuse.
+        agent_item = NSMenuItem.alloc().initWithTitle_action_keyEquivalent_(
+            "Agent mode", None, "")
+        agent_menu = NSMenu.alloc().init()
+        for mode, label in self._agent_permission_choices():
+            item = NSMenuItem.alloc().initWithTitle_action_keyEquivalent_(
+                label, b"selectAgentMode:", "")
+            item.setTarget_(self)
+            item.setRepresentedObject_(mode)
+            item.setState_(1 if mode == self.agent_mode else 0)
+            agent_menu.addItem_(item)
+        agent_menu.addItem_(NSMenuItem.separatorItem())
+        normal_item = NSMenuItem.alloc().initWithTitle_action_keyEquivalent_(
+            "Normal mode — chat and memory only", b"toggleNormalMode:", "")
+        normal_item.setTarget_(self)
+        normal_item.setState_(1 if (self.cfg.data.get("agent") or {}).get("chat_only") else 0)
+        agent_menu.addItem_(normal_item)
+        agent_item.setSubmenu_(agent_menu)
+        menu.addItem_(agent_item)
+
+    @objc.python_method
+    def augment_text_context_menu(self, menu):
+        """Append Ayra Pet's configuration and mode items to a text context menu."""
+        if menu is None:
+            menu = NSMenu.alloc().init()
+        if menu.numberOfItems() > 0:
+            menu.addItem_(NSMenuItem.separatorItem())
+        model_item = NSMenuItem.alloc().initWithTitle_action_keyEquivalent_(
+            "AI Model & API Keys…", b"openModel:", "m")
+        model_item.setTarget_(self)
+        menu.addItem_(model_item)
+        settings_item = NSMenuItem.alloc().initWithTitle_action_keyEquivalent_(
+            "Settings…", b"openSettings:", ",")
+        settings_item.setTarget_(self)
+        menu.addItem_(settings_item)
+        self._populate_pets_menu(menu)
+        self._populate_agent_menu(menu)
+        if self._agent_thread is None or not self._agent_thread.is_alive():
+            new_item = NSMenuItem.alloc().initWithTitle_action_keyEquivalent_(
+                "New conversation", b"newConversation:", "")
+            new_item.setTarget_(self)
+            menu.addItem_(new_item)
+        return menu
+
+    @objc.python_method
     def show_menu(self, event, view):
         menu = NSMenu.alloc().init()
 
@@ -3352,39 +3470,8 @@ class PetController(NSObject):
         menu.addItem_(snooze_item)
         menu.addItem_(NSMenuItem.separatorItem())
 
-        pets_item = NSMenuItem.alloc().initWithTitle_action_keyEquivalent_("Pets", None, "")
-        pets_menu = NSMenu.alloc().init()
-        current_skin = self.cfg.get("pet", "skin", default=skins.DEFAULT_SKIN)
-        for skin in skins.SKINS:
-            item = NSMenuItem.alloc().initWithTitle_action_keyEquivalent_(
-                skin["label"], b"selectSkin:", "")
-            item.setTarget_(self)
-            item.setRepresentedObject_(skin["id"])
-            item.setState_(1 if skin["id"] == current_skin else 0)
-            pets_menu.addItem_(item)
-        pets_item.setSubmenu_(pets_menu)
-        menu.addItem_(pets_item)
-
-        # How much the pet may do on its own. `auto` is the default and runs
-        # everything the denylist in permissions.py does not refuse.
-        agent_item = NSMenuItem.alloc().initWithTitle_action_keyEquivalent_(
-            "Agent mode", None, "")
-        agent_menu = NSMenu.alloc().init()
-        for mode, label in self._agent_permission_choices():
-            item = NSMenuItem.alloc().initWithTitle_action_keyEquivalent_(
-                label, b"selectAgentMode:", "")
-            item.setTarget_(self)
-            item.setRepresentedObject_(mode)
-            item.setState_(1 if mode == self.agent_mode else 0)
-            agent_menu.addItem_(item)
-        agent_menu.addItem_(NSMenuItem.separatorItem())
-        normal_item = NSMenuItem.alloc().initWithTitle_action_keyEquivalent_(
-            "Normal mode — chat and memory only", b"toggleNormalMode:", "")
-        normal_item.setTarget_(self)
-        normal_item.setState_(1 if (self.cfg.data.get("agent") or {}).get("chat_only") else 0)
-        agent_menu.addItem_(normal_item)
-        agent_item.setSubmenu_(agent_menu)
-        menu.addItem_(agent_item)
+        self._populate_pets_menu(menu)
+        self._populate_agent_menu(menu)
 
         if self._agent_thread is not None and self._agent_thread.is_alive():
             stop_item = NSMenuItem.alloc().initWithTitle_action_keyEquivalent_(
@@ -3402,7 +3489,7 @@ class PetController(NSObject):
         menu.addItem_(memory_item)
 
         model_item = NSMenuItem.alloc().initWithTitle_action_keyEquivalent_(
-            "Model…", b"openModel:", "")
+            "AI Model & API Keys…", b"openModel:", "m")
         model_item.setTarget_(self)
         menu.addItem_(model_item)
 
@@ -3530,6 +3617,7 @@ class PetController(NSObject):
         if self.settings is None:
             self.settings = settings_ui.SettingsWindow.alloc().initWithConfig_onChange_(
                 self.cfg, self.apply_look)
+        self.settings.on_open_model = lambda: self.openModel_(None)
         if getattr(self, "_available_update", None) is not None:
             self.settings.set_discovered_release(self._available_update)
         self.settings.show()
@@ -3538,10 +3626,15 @@ class PetController(NSObject):
         self.openSettings_(sender)
         self.settings.checkUpdates_(sender)
 
+    @objc.python_method
+    def _on_model_changed(self):
+        self._key_cache_store = {}
+        self._refresh_cloud_controls()
+
     def openModel_(self, sender):
         if self.model_window is None:
             self.model_window = model_ui.ModelWindow.alloc().initWithConfig_onChange_(
-                self.cfg, lambda: None)
+                self.cfg, self._on_model_changed)
         self.model_window.show()
 
     def reloadNow_(self, sender):
@@ -3550,6 +3643,8 @@ class PetController(NSObject):
             self.apply_look()
             if self.settings is not None:
                 self.settings.refresh()
+            if self.model_window is not None:
+                self.model_window.refresh()
         print("[ayra-pet] behaviour reloaded (manual)", flush=True)
 
     def quitNow_(self, sender):
@@ -3578,8 +3673,13 @@ def build_main_menu():
     """
     main = NSMenu.alloc().init()
 
+    app_menu = NSMenu.alloc().initWithTitle_("Ayra pet")
+    app_menu.addItem_(NSMenuItem.alloc().initWithTitle_action_keyEquivalent_(
+        "AI Model & API Keys…", b"openModel:", "m"))
+    app_menu.addItem_(NSMenuItem.alloc().initWithTitle_action_keyEquivalent_(
+        "Settings…", b"openSettings:", ","))
     app_holder = NSMenuItem.alloc().init()          # index 0 is the app menu slot
-    app_holder.setSubmenu_(NSMenu.alloc().initWithTitle_("Ayra pet"))
+    app_holder.setSubmenu_(app_menu)
     main.addItem_(app_holder)
 
     edit = NSMenu.alloc().initWithTitle_("Edit")

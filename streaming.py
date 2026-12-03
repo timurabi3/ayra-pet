@@ -310,6 +310,7 @@ PARSERS = {
     "deepseek": iter_openai,
     "glm": iter_openai,
     "openrouter": iter_openai,
+    "custom": iter_openai,
     "ollama": iter_ollama,
 }
 

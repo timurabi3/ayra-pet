@@ -338,3 +338,10 @@ class TranscriptView(NSTextView):
     def resetCursorRects(self):
         # An I-beam over text is the only honest signal that it can be selected.
         self.addCursorRect_cursor_(self.bounds(), NSCursor.IBeamCursor())
+
+    def menuForEvent_(self, event):
+        menu = objc.super(TranscriptView, self).menuForEvent_(event)
+        ctrl = getattr(self, "controller", None)
+        if ctrl is not None and hasattr(ctrl, "augment_text_context_menu"):
+            return ctrl.augment_text_context_menu(menu)
+        return menu

@@ -24,6 +24,7 @@ PROVIDERS = [
     {"id": "deepseek",   "label": "DeepSeek",       "needs_key": True,  "default_model": "deepseek-chat"},
     {"id": "openrouter", "label": "OpenRouter",     "needs_key": True,  "default_model": "anthropic/claude-sonnet-4.5"},
     {"id": "glm",        "label": "GLM (Z.ai)",     "needs_key": True,  "default_model": "glm-4.5"},
+    {"id": "custom",     "label": "Custom (OpenAI-compatible)", "needs_key": False, "default_model": "gpt-4o-mini"},
     {"id": "ollama",     "label": "Ollama (local)", "needs_key": False, "default_model": "qwen2.5:7b"},
 ]
 PROVIDER_IDS = [p["id"] for p in PROVIDERS]
@@ -243,6 +244,43 @@ def _build_glm(cfg, api_key, messages):
     return url, headers, json.dumps(data).encode("utf-8")
 
 
+DEFAULT_CUSTOM_BASE_URL = "http://localhost:1234/v1"
+DEFAULT_OLLAMA_BASE_URL = "http://localhost:11434"
+_LOOPBACK_HOSTS = frozenset({"localhost", "127.0.0.1", "::1"})
+
+
+def normalize_custom_url(raw):
+    """Normalize an OpenAI-compatible base URL into a `/chat/completions` endpoint."""
+    text = str(raw or "").strip().rstrip("/")
+    if not text:
+        text = DEFAULT_CUSTOM_BASE_URL
+    if text.endswith("/chat/completions"):
+        return text
+    if text.endswith("/v1"):
+        return f"{text}/chat/completions"
+    return f"{text}/v1/chat/completions"
+
+
+def normalize_ollama_url(raw):
+    """Normalize an Ollama base URL into its `/api/chat` endpoint."""
+    text = str(raw or "").strip().rstrip("/")
+    if not text:
+        text = DEFAULT_OLLAMA_BASE_URL
+    if text.endswith("/api/chat"):
+        return text
+    return f"{text}/api/chat"
+
+
+def _build_custom(cfg, api_key, messages):
+    endpoint = normalize_custom_url(cfg.get("base_url"))
+    url, headers, body = _build_openai_style(endpoint, cfg, api_key, messages)
+    if not str(api_key or "").strip():
+        headers.pop("Authorization", None)
+    data = json.loads(body)
+    data["model"] = data["model"] or provider_by_id("custom")["default_model"]
+    return url, headers, json.dumps(data).encode("utf-8")
+
+
 # Default num_ctx avoids over-allocating KV cache on consumer Macs.
 OLLAMA_DEFAULT_NUM_CTX = 4096
 
@@ -270,7 +308,8 @@ def _ollama_messages(messages):
 
 
 def _build_ollama(cfg, api_key, messages):
-    url = "http://localhost:11434/api/chat"
+    raw_base = cfg.get("ollama_url") or cfg.get("base_url")
+    url = normalize_ollama_url(raw_base)
     headers = {"content-type": "application/json"}
     full_messages = _ollama_messages(messages)
     if cfg.get("system_prompt"):
@@ -400,6 +439,7 @@ _ADAPTERS = {
     "deepseek":   (_build_deepseek, _parse_openai_style),
     "glm":        (_build_glm, _parse_openai_style),
     "openrouter": (_build_openrouter, _parse_openai_style),
+    "custom":     (_build_custom, _parse_openai_style),
     "ollama":     (_build_ollama, _parse_ollama),
     "gemini":     (_build_gemini, _parse_gemini),
 }
@@ -496,6 +536,19 @@ def _check_url(provider_id, url):
     parts = urllib.parse.urlsplit(url)
     if parts.scheme not in ("http", "https"):
         raise ChatError(f"Refused non-http(s) URL: {parts.scheme!r}")
+    if provider_id == "ollama":
+        if parts.hostname not in _LOOPBACK_HOSTS:
+            raise ChatError(f"Refused non-loopback Ollama host: {parts.hostname!r}")
+        return
+    if provider_id == "custom":
+        if not parts.hostname:
+            raise ChatError("Custom endpoint URL must include a hostname.")
+        if parts.hostname in _LOOPBACK_HOSTS:
+            return
+        if parts.scheme != "https":
+            raise ChatError("Remote custom endpoints must use https://")
+        _assert_public_addrs(parts.hostname)
+        return
     expected = PROVIDER_HOSTS.get(provider_id)
     if expected is None or parts.hostname != expected:
         raise ChatError(f"Refused unexpected host for {provider_id}: {parts.hostname!r}")

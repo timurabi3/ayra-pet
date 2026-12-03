@@ -71,7 +71,7 @@ def request_settings(provider, model_cfg, settings, system_prompt):
         cfg["max_tokens"] = settings["max_output_tokens"]
     elif provider == "anthropic":
         cfg["max_tokens"] = min(int(settings["max_output_tokens"]), 8192)
-    elif provider in ("openai", "gemini", "openrouter"):
+    elif provider in ("openai", "gemini", "openrouter", "custom"):
         cfg["max_tokens"] = min(int(settings["max_output_tokens"]), 16384)
     elif provider == "ollama":
         cfg["num_ctx"] = settings["local_num_ctx"]
@@ -319,7 +319,7 @@ def _drive(transcript, provider, model_cfg, settings, *, mode, ask, on_change,
                 "Relative file paths and commands start here. Read applicable AGENTS.md "
                 "before editing, inspect the relevant code, and verify changes before reporting.")
     cfg = request_settings(provider, model_cfg, settings, system_prompt)
-    api_key = key_loader(provider) if providers.needs_key(provider) else ""
+    api_key = key_loader(provider) if (providers.needs_key(provider) or provider == "custom") else ""
     schemas = (tool_module.schemas(only=allowed) if chat_only
                else tool_module.schemas())
     budget = context.budget_tokens(provider, settings)
