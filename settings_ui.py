@@ -14,18 +14,23 @@ Save writes pet-behaviour.json; Revert re-reads it; Defaults restores DEFAULTS.
 import copy
 import json
 import os
+import shutil
 import tempfile
+import threading
+import time
 from pathlib import Path
 
 import objc
 from AppKit import (
     NSBezelStyleRounded, NSButton, NSButtonTypeSwitch, NSColor, NSFont,
-    NSMakeRect, NSMakeSize, NSPopUpButton, NSSecureTextField, NSScrollView,
-    NSSlider, NSTextField, NSTextView, NSView, NSWindow, NSWindowStyleMaskClosable,
-    NSWindowStyleMaskResizable, NSWindowStyleMaskTitled, NSBackingStoreBuffered,
-    NSApplication,
+    NSLineBreakByWordWrapping, NSMakeRect, NSMakeSize, NSPopUpButton,
+    NSSecureTextField, NSScrollView, NSSlider, NSTextField, NSTextView,
+    NSView, NSWindow, NSWindowStyleMaskClosable, NSWindowStyleMaskResizable,
+    NSWindowStyleMaskTitled, NSBackingStoreBuffered, NSApplication, NSWorkspace,
 )
-from Foundation import NSObject
+from Foundation import NSObject, NSURL
+
+import updater
 
 LEVEL_CHOICES = ["normal", "floating", "status", "screensaver"]
 
@@ -74,6 +79,11 @@ SCHEMA = [
         ("Open apps by voice",     ("voice", "open_apps"),      "bool", None, None, None),
         ("Language",               ("voice", "locale"),         "choice", ["en-US", "de-DE", "fr-FR", "es-ES", "tr-TR", "ja-JP"], None, None),
     ]),
+    ("Updates", [
+        ("Check automatically",  ("updates", "auto_check"),     "bool",   None, None, None),
+        ("Auto-install updates", ("updates", "auto_install"),   "bool",   None, None, None),
+        ("Check interval",       ("updates", "check_interval"), "choice", updater.CHECK_INTERVALS, None, None),
+    ]),
 ]
 
 DEFAULTS = {
@@ -89,6 +99,7 @@ DEFAULTS = {
                "font_pt": 11, "label_font_pt": 8},
     "window_sample_hz": 2,
     "voice": {"enabled": True, "speak_replies": False, "open_apps": True, "locale": "en-US"},
+    "updates": dict(updater.DEFAULTS),
 }
 
 
@@ -422,3 +433,183 @@ class SettingsWindow(SchemaWindow):
     SCHEMA = SCHEMA
     DEFAULTS = DEFAULTS
     TITLE = "Ayra pet — Settings"
+
+    @objc.python_method
+    def extra_buttons(self, canvas):
+        self._pending_release = None
+        self._update_busy = False
+        self._update_lock = threading.Lock()
+        self._last_check_result = None
+
+        button = NSButton.alloc().initWithFrame_(
+            NSMakeRect(WIDTH - 268, 16, 140, 30))
+        button.setTitle_("Check for Updates")
+        button.setBezelStyle_(NSBezelStyleRounded)
+        button.setTarget_(self)
+        button.setAction_(b"checkUpdates:")
+        canvas.addSubview_(button)
+        self.update_button = button
+
+        status = NSTextField.alloc().initWithFrame_(
+            NSMakeRect(PAD, 52, WIDTH - 2 * PAD, 34))
+        status.setStringValue_(f"Ayra Pet v{updater.current_version()}")
+        status.setBezeled_(False)
+        status.setDrawsBackground_(False)
+        status.setEditable_(False)
+        status.setSelectable_(True)
+        status.setFont_(NSFont.systemFontOfSize_(11))
+        status.cell().setWraps_(True)
+        status.cell().setLineBreakMode_(NSLineBreakByWordWrapping)
+        status.setTextColor_(NSColor.secondaryLabelColor())
+        canvas.addSubview_(status)
+        self.status_label = status
+
+    @objc.python_method
+    def report(self, message):
+        print(f"[ayra-pet] {self.TITLE}: {message}", flush=True)
+        status = getattr(self, "status_label", None)
+        if status is not None:
+            status.setStringValue_(f"Ayra Pet v{updater.current_version()} · {message}")
+
+    @objc.python_method
+    def set_discovered_release(self, release):
+        if release is None:
+            return
+        self._pending_release = release
+        btn = getattr(self, "update_button", None)
+        if btn is not None and not self._update_busy:
+            btn.setTitle_(f"Install v{release.version}")
+        status = getattr(self, "status_label", None)
+        if status is not None and not self._update_busy:
+            status.setStringValue_(
+                f"Update available: v{release.version} (current v{updater.current_version()}) "
+                "— click Install to update."
+            )
+
+    def checkUpdates_(self, sender):
+        if self._update_busy:
+            return
+        if self._pending_release is not None:
+            self._start_install(self._pending_release)
+            return
+        self._update_busy = True
+        if getattr(self, "update_button", None) is not None:
+            self.update_button.setEnabled_(False)
+        if getattr(self, "status_label", None) is not None:
+            self.status_label.setStringValue_("Checking GitHub for updates…")
+        threading.Thread(target=self._run_update_check, daemon=True).start()
+
+    @objc.python_method
+    def _run_update_check(self):
+        result = updater.check_for_update()
+        with self._update_lock:
+            self._last_check_result = result
+        self.performSelectorOnMainThread_withObject_waitUntilDone_(
+            b"updateCheckDone:", None, False)
+
+    def updateCheckDone_(self, _ignored):
+        with self._update_lock:
+            result = self._last_check_result
+        self._update_busy = False
+        btn = getattr(self, "update_button", None)
+        if btn is not None:
+            btn.setEnabled_(True)
+        if result is None:
+            return
+        if result.status == "update_available" and result.release is not None:
+            self.set_discovered_release(result.release)
+        elif result.status == "up_to_date":
+            self._pending_release = None
+            if btn is not None:
+                btn.setTitle_("Check for Updates")
+            if getattr(self, "status_label", None) is not None:
+                self.status_label.setStringValue_(
+                    f"✓ Ayra Pet v{result.current_version} is up to date")
+        else:
+            if btn is not None:
+                btn.setTitle_("Check for Updates")
+            if getattr(self, "status_label", None) is not None:
+                self.status_label.setStringValue_(
+                    f"✗ Update check failed: {result.message}")
+
+    @objc.python_method
+    def _start_install(self, release):
+        app_path = updater.running_app_bundle_path()
+        if app_path is None:
+            NSWorkspace.sharedWorkspace().openURL_(NSURL.URLWithString_(release.html_url))
+            if getattr(self, "status_label", None) is not None:
+                self.status_label.setStringValue_(
+                    f"Source install — opened v{release.version} release page.")
+            return
+
+        can_replace, reason = updater.can_replace_bundle(app_path)
+        self._update_busy = True
+        btn = getattr(self, "update_button", None)
+        if btn is not None:
+            btn.setEnabled_(False)
+        if getattr(self, "status_label", None) is not None:
+            self.status_label.setStringValue_(f"Downloading v{release.version}…")
+        threading.Thread(
+            target=self._run_install_worker,
+            args=(release, app_path, can_replace, reason),
+            daemon=True,
+        ).start()
+
+    @objc.python_method
+    def _run_install_worker(self, release, app_path, can_replace, reason):
+        temp_dir = Path(tempfile.mkdtemp(prefix="ayra-update-"))
+        last_report = [0.0, -1]
+
+        def on_progress(done, total):
+            now = time.monotonic()
+            pct = int(done * 100 / total) if total > 0 else -1
+            if pct >= 0 and (pct - last_report[1] >= 5 or now - last_report[0] >= 0.25):
+                last_report[0] = now
+                last_report[1] = pct
+                self.performSelectorOnMainThread_withObject_waitUntilDone_(
+                    b"setUpdateStatus:", f"Downloading v{release.version} ({pct}%)…", False)
+
+        try:
+            dmg_path = updater.download_and_verify(release, temp_dir, progress_cb=on_progress)
+            if not can_replace:
+                self.performSelectorOnMainThread_withObject_waitUntilDone_(
+                    b"openDmgFallback:", f"{dmg_path}\n{reason}", False)
+                return
+            self.performSelectorOnMainThread_withObject_waitUntilDone_(
+                b"setUpdateStatus:", f"Verifying {updater.APP_BUNDLE_NAME}…", False)
+            staged_app = updater.stage_app_from_dmg(dmg_path, temp_dir / "stage")
+            self.performSelectorOnMainThread_withObject_waitUntilDone_(
+                b"setUpdateStatus:", f"Installing v{release.version} & relaunching…", False)
+            updater.spawn_replace_and_relaunch(app_path, staged_app, temp_dir)
+            self.performSelectorOnMainThread_withObject_waitUntilDone_(
+                b"terminateForUpdate:", None, False)
+        except Exception as exc:
+            shutil.rmtree(temp_dir, ignore_errors=True)
+            self.performSelectorOnMainThread_withObject_waitUntilDone_(
+                b"finishInstallError:", f"✗ Update failed: {exc}", False)
+
+    def setUpdateStatus_(self, text):
+        status = getattr(self, "status_label", None)
+        if status is not None:
+            status.setStringValue_(str(text))
+
+    def openDmgFallback_(self, payload):
+        dmg_str, _, reason = str(payload).partition("\n")
+        self._update_busy = False
+        btn = getattr(self, "update_button", None)
+        if btn is not None:
+            btn.setEnabled_(True)
+        NSWorkspace.sharedWorkspace().openFile_(dmg_str)
+        if getattr(self, "status_label", None) is not None:
+            self.status_label.setStringValue_(reason or "Opened downloaded DMG.")
+
+    def finishInstallError_(self, text):
+        self._update_busy = False
+        btn = getattr(self, "update_button", None)
+        if btn is not None:
+            btn.setEnabled_(True)
+        if getattr(self, "status_label", None) is not None:
+            self.status_label.setStringValue_(str(text))
+
+    def terminateForUpdate_(self, _ignored):
+        NSApplication.sharedApplication().terminate_(None)

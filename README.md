@@ -5,7 +5,7 @@
 Ayra Pet is a non-activating macOS desktop companion (`NSPanel` + `NSVisualEffectView` Liquid Glass) that roams unobtrusively around your open windows, shifts smoothly between 7 live state expressions, and opens into a frosted chat & agent cloud on click.
 
 - **Website:** [https://ayrapet.xyz/](https://ayrapet.xyz/)
-- **Latest macOS Installer:** [**Download `AyraPet-v1.0.0-macOS.dmg`**](https://github.com/timurabi3/ayra-pet/releases/latest/download/AyraPet-v1.0.0-macOS.dmg)
+- **Latest macOS Installer:** [**Download `AyraPet-v1.1.0-macOS.dmg`**](https://github.com/timurabi3/ayra-pet/releases/latest/download/AyraPet-v1.1.0-macOS.dmg)
 
 ---
 
@@ -21,6 +21,7 @@ Ayra Pet is a non-activating macOS desktop companion (`NSPanel` + `NSVisualEffec
   - **OpenRouter** (streaming, tools & vision)
   - **GLM / Z.ai** (streaming & tools)
   - **Ollama** (100% local on-device inference, zero API key required)
+- **Built-in Auto-Updater (`Settings… → Updates`):** Configure automatic checks (`startup` / `daily` / `weekly`), optional silent auto-install, or trigger one-click **Check for Updates / Install** with HTTPS GitHub Release verification, SHA-256 checksum checks, and `codesign` validation before atomic app swap & relaunch.
 - **Zero Telemetry / Standalone:** Pure local macOS app — no cloud account, no analytics, no hardcoded keys.
 
 ---
@@ -56,7 +57,7 @@ Ayra Pet is a non-activating macOS desktop companion (`NSPanel` + `NSVisualEffec
 
 ## Install on macOS
 
-1. Download [**`AyraPet-v1.0.0-macOS.dmg`**](https://github.com/timurabi3/ayra-pet/releases/latest/download/AyraPet-v1.0.0-macOS.dmg).
+1. Download [**`AyraPet-v1.1.0-macOS.dmg`**](https://github.com/timurabi3/ayra-pet/releases/latest/download/AyraPet-v1.1.0-macOS.dmg).
 2. Open the `.dmg` and drag **Ayra Pet.app** to **Applications**.
 3. First launch (ad-hoc signed indie build):
    - Right-click **Ayra Pet.app** in Applications → **Open** (or run `xattr -cr "/Applications/Ayra Pet.app"` in Terminal), then confirm **Open**.

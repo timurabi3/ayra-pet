@@ -77,5 +77,10 @@
     "router": {
       "enabled": false
     }
+  },
+  "updates": {
+    "auto_check": true,
+    "auto_install": false,
+    "check_interval": "daily"
   }
 }

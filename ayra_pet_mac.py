@@ -11,6 +11,7 @@ import os
 import random
 import shutil
 import sys
+import tempfile
 import threading
 import time
 from datetime import datetime
@@ -19,7 +20,9 @@ from pathlib import Path
 import objc
 import Quartz
 from AppKit import (
-    NSAffineTransform, NSAppearance, NSApplication, NSApplicationActivationPolicyAccessory,
+    NSAffineTransform, NSAlert, NSAlertFirstButtonReturn,
+    NSAlertSecondButtonReturn, NSAlertThirdButtonReturn,
+    NSAppearance, NSApplication, NSApplicationActivationPolicyAccessory,
     NSBackingStoreBuffered, NSBezierPath, NSColor, NSCompositingOperationSourceOver,
     NSEvent, NSEventMaskKeyDown, NSEventModifierFlagCommand,
     NSEventTypeLeftMouseDown, NSEventTypeLeftMouseDragged, NSEventTypeLeftMouseUp,
@@ -39,8 +42,8 @@ from AppKit import (
     NSWorkspace,
 )
 from Foundation import (NSAttributedString, NSObject, NSRunLoop, NSRunLoopCommonModes,
-                        NSTimer, NSProcessInfo, NSUserNotification, NSUserNotificationCenter,
-                        NSValue)
+                        NSTimer, NSProcessInfo, NSURL, NSUserNotification,
+                        NSUserNotificationCenter, NSValue)
 try:
     from Foundation import NSActivityUserInitiatedAllowingIdleSystemSleep
 except ImportError:
@@ -66,6 +69,7 @@ import transcript_view
 import desktop_actions
 import mac_speech
 import memory
+import updater
 import voice_controller
 import voice_session
 from settings_ui import plant
@@ -674,6 +678,14 @@ class PetController(NSObject):
         self._bubble_size = (0.0, 0.0)
         self.settings = None
         self.model_window = None
+        self._available_update = None
+        self._update_check_inflight = False
+        self._update_install_inflight = False
+        self._startup_update_checked = False
+        self._notified_update_version = None
+        self._auto_update_lock = threading.Lock()
+        self._auto_update_result = None
+        self._next_update_poll_at = time.time() + 12.0
         self._last = time.time()
         self._tick_marks = []
 
@@ -1106,6 +1118,109 @@ class PetController(NSObject):
             print("[ayra-pet] behaviour reloaded", flush=True)
         screen, _ = self.geometry()
         self.sampler.sample(screen[3], own_pids=(os.getpid(),))
+        self._maybe_auto_check_updates()
+
+    @objc.python_method
+    def _maybe_auto_check_updates(self):
+        if os.environ.get("AYRA_PET_NO_AUTO_UPDATE") == "1":
+            return
+        if self._update_check_inflight or self._update_install_inflight:
+            return
+        now = time.time()
+        if now < self._next_update_poll_at:
+            return
+        self._next_update_poll_at = now + 300.0
+        is_startup = not self._startup_update_checked
+        self._startup_update_checked = True
+        if not updater.should_auto_check(
+            self.cfg.data, updater.load_state(), now=now, is_startup=is_startup
+        ):
+            return
+        self._update_check_inflight = True
+        threading.Thread(target=self._run_auto_update_check, daemon=True).start()
+
+    @objc.python_method
+    def _run_auto_update_check(self):
+        result = updater.check_for_update()
+        with self._auto_update_lock:
+            self._auto_update_result = result
+        self.performSelectorOnMainThread_withObject_waitUntilDone_(
+            b"onAutoUpdateCheck:", None, False)
+
+    def onAutoUpdateCheck_(self, _ignored):
+        self._update_check_inflight = False
+        with self._auto_update_lock:
+            result = self._auto_update_result
+        if result is None or result.status != "update_available" or result.release is None:
+            return
+        release = result.release
+        if str(updater.load_state().get("skipped_version") or "") == release.version:
+            return
+        self._available_update = release
+        if self.settings is not None:
+            self.settings.set_discovered_release(release)
+
+        upd_cfg = updater.update_settings(self.cfg.data)
+        can_replace, _ = updater.can_replace_bundle(updater.running_app_bundle_path())
+        if upd_cfg["auto_install"] and can_replace:
+            agent_busy = self._agent_thread is not None and self._agent_thread.is_alive()
+            voice_busy = getattr(self, "voice", None) is not None and self.voice.active()
+            if not agent_busy and not voice_busy:
+                self._update_install_inflight = True
+                print(f"[ayra-pet] auto-installing update v{release.version}", flush=True)
+                threading.Thread(
+                    target=self._run_background_install,
+                    args=(release, updater.running_app_bundle_path()),
+                    daemon=True,
+                ).start()
+            return
+
+        if self._notified_update_version == release.version:
+            return
+        self._notified_update_version = release.version
+        NSApplication.sharedApplication().activateIgnoringOtherApps_(True)
+        alert = NSAlert.alloc().init()
+        alert.setMessageText_(f"Ayra Pet v{release.version} is available")
+        alert.setInformativeText_(
+            f"You are running v{result.current_version}. "
+            "Would you like to download and install the update now?"
+        )
+        alert.addButtonWithTitle_("Install & Relaunch")
+        alert.addButtonWithTitle_("Later")
+        alert.addButtonWithTitle_("Skip This Version")
+        choice = alert.runModal()
+        if choice == NSAlertFirstButtonReturn:
+            self.openSettings_(None)
+            self.settings.set_discovered_release(release)
+            self.settings.checkUpdates_(None)
+        elif choice == NSAlertThirdButtonReturn:
+            try:
+                st = updater.load_state()
+                st["skipped_version"] = release.version
+                updater.save_state(st)
+            except OSError:
+                pass
+
+    @objc.python_method
+    def _run_background_install(self, release, app_path):
+        temp_dir = Path(tempfile.mkdtemp(prefix="ayra-auto-update-"))
+        try:
+            dmg_path = updater.download_and_verify(release, temp_dir)
+            staged_app = updater.stage_app_from_dmg(dmg_path, temp_dir / "stage")
+            updater.spawn_replace_and_relaunch(app_path, staged_app, temp_dir)
+            self.performSelectorOnMainThread_withObject_waitUntilDone_(
+                b"terminateForAutoUpdate:", None, False)
+        except Exception as exc:
+            shutil.rmtree(temp_dir, ignore_errors=True)
+            self.performSelectorOnMainThread_withObject_waitUntilDone_(
+                b"autoUpdateFailed:", str(exc), False)
+
+    def terminateForAutoUpdate_(self, _ignored):
+        NSApplication.sharedApplication().terminate_(None)
+
+    def autoUpdateFailed_(self, message):
+        self._update_install_inflight = False
+        print(f"[ayra-pet] auto-update failed: {message}", flush=True)
 
     # ---------- chat cloud ----------
     @objc.python_method
@@ -3295,6 +3410,16 @@ class PetController(NSObject):
             "Settings…", b"openSettings:", ",")
         settings_item.setTarget_(self)
         menu.addItem_(settings_item)
+
+        upd_title = (
+            f"Update Available (v{self._available_update.version})…"
+            if getattr(self, "_available_update", None) is not None
+            else "Check for Updates…"
+        )
+        update_item = NSMenuItem.alloc().initWithTitle_action_keyEquivalent_(
+            upd_title, b"checkUpdatesMenu:", "")
+        update_item.setTarget_(self)
+        menu.addItem_(update_item)
         menu.addItem_(NSMenuItem.separatorItem())
         item = NSMenuItem.alloc().initWithTitle_action_keyEquivalent_(
             "Reload behaviour", b"reloadNow:", "")
@@ -3405,7 +3530,13 @@ class PetController(NSObject):
         if self.settings is None:
             self.settings = settings_ui.SettingsWindow.alloc().initWithConfig_onChange_(
                 self.cfg, self.apply_look)
+        if getattr(self, "_available_update", None) is not None:
+            self.settings.set_discovered_release(self._available_update)
         self.settings.show()
+
+    def checkUpdatesMenu_(self, sender):
+        self.openSettings_(sender)
+        self.settings.checkUpdates_(sender)
 
     def openModel_(self, sender):
         if self.model_window is None:

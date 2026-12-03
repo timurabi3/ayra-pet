@@ -5,7 +5,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
 PYTHON_BIN="${PYTHON_BIN:-/Library/Frameworks/Python.framework/Versions/3.13/bin/python3}"
-VERSION="${VERSION:-1.0.0}"
+VERSION="${VERSION:-$("$PYTHON_BIN" -c 'import updater; print(updater.APP_VERSION)')}"
 APP_NAME="Ayra Pet"
 DMG_NAME="AyraPet-v${VERSION}-macOS.dmg"
 
