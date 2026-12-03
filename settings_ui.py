@@ -93,7 +93,7 @@ DEFAULTS = {
     "motion": {"frame_ms": 16, "speed_pt_s": 25, "pause_min_s": 2.0, "pause_max_s": 5.0,
                "candidates": 64, "pick_from_best": 4, "roam_always": False,
                "roam_enabled": True},
-    "pet": {"size_pt": 96, "opacity_pct": 100, "window_level": "status", "skin": "cassette"},
+    "pet": {"size_pt": 96, "opacity_pct": 100, "window_level": "status", "skin": "pikachu"},
     "bubble": {"enabled": True, "width_pt": 300, "max_height_pt": 130, "gap_pt": 10,
                "pad_pt": 10, "row_gap_pt": 6, "label_w_pt": 38, "nub_pt": 7,
                "font_pt": 11, "label_font_pt": 8},

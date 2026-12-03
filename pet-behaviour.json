@@ -29,7 +29,7 @@
     "size_pt": 96,
     "opacity_pct": 100,
     "window_level": "status",
-    "skin": "cassette"
+    "skin": "pikachu"
   },
   "bubble": {
     "width_pt": 300,
@@ -56,7 +56,7 @@
   "agent": {
     "mode": "auto",
     "chat_only": false,
-    "reasoning_effort": "low"
+    "reasoning_effort": "medium"
   },
   "voice": {
     "enabled": true,

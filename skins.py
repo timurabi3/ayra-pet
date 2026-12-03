@@ -45,9 +45,9 @@ BEHAVIOUR = {s["name"]: {"roam": s["roam"], "bob": s["bob"]} for s in _CONTRACT[
 LIVENESS = dict(_CONTRACT.get("liveness", {}))
 
 SKINS = [
+    {"id": "pikachu",    "label": "Pikachu"},
     {"id": "cassette",   "label": "Cassette"},
     {"id": "clippy",     "label": "Clippy"},
-    {"id": "pikachu",    "label": "Pikachu"},
     {"id": "kirby",      "label": "Kirby"},
     {"id": "nyancat",    "label": "Nyan Cat"},
     {"id": "tamagotchi", "label": "Tamagotchi"},
@@ -56,7 +56,7 @@ SKINS = [
     {"id": "hellokitty", "label": "Hello Kitty"},
 ]
 SKIN_IDS = [s["id"] for s in SKINS]
-DEFAULT_SKIN = "cassette"
+DEFAULT_SKIN = "pikachu"
 
 # Same phosphor values as the SVGs, the GNOME extension and the web CSS. Lives
 # here — the one module both ayra_pet_mac.py and chat_bubble.py import — so the

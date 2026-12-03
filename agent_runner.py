@@ -65,10 +65,10 @@ def request_settings(provider, model_cfg, settings, system_prompt):
     """Build model_cfg for one agent stream turn."""
     cfg = dict(model_cfg)
     cfg["system_prompt"] = system_prompt
+    if settings["reasoning_effort"]:
+        cfg["reasoning_effort"] = settings["reasoning_effort"]
     if provider in ("deepseek", "glm"):
         cfg["max_tokens"] = settings["max_output_tokens"]
-        if settings["reasoning_effort"]:
-            cfg["reasoning_effort"] = settings["reasoning_effort"]
     elif provider == "anthropic":
         cfg["max_tokens"] = min(int(settings["max_output_tokens"]), 8192)
     elif provider in ("openai", "gemini", "openrouter"):

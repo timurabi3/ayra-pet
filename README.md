@@ -5,7 +5,7 @@
 Ayra Pet is a non-activating macOS desktop companion (`NSPanel` + `NSVisualEffectView` Liquid Glass) that roams unobtrusively around your open windows, shifts smoothly between 7 live state expressions, and opens into a frosted chat & agent cloud on click.
 
 - **Website:** [https://ayrapet.xyz/](https://ayrapet.xyz/)
-- **Latest macOS Installer:** [**Download `AyraPet-v1.1.0-macOS.dmg`**](https://github.com/timurabi3/ayra-pet/releases/latest/download/AyraPet-v1.1.0-macOS.dmg)
+- **Latest macOS Installer:** [**Download `AyraPet-v1.1.1-macOS.dmg`**](https://github.com/timurabi3/ayra-pet/releases/latest/download/AyraPet-v1.1.1-macOS.dmg)
 
 ---
 
@@ -39,9 +39,9 @@ Ayra Pet is a non-activating macOS desktop companion (`NSPanel` + `NSVisualEffec
 
 | Skin | Highlights |
 |---|---|
+| **Pikachu** | Default electric companion with lightning tail, paw detail, and state collar charm |
 | **Cassette** | Original warm retro CRT character with phosphor expressions and classic power LED |
 | **Clippy** | Expressive articulated chrome companion with arched eyebrows |
-| **Pikachu** | Chibi electric companion with lightning tail, paw detail, and state collar charm |
 | **Kirby** | Soft rose spherical character with glossy multi-tone kawaii eyes |
 | **Nyan Cat** | Floating frosted Pop-Tart sprite with continuous pastel rainbow trail |
 | **Tamagotchi** | Handheld teal keychain capsule with animated pixel-matrix character screen |
@@ -57,7 +57,7 @@ Ayra Pet is a non-activating macOS desktop companion (`NSPanel` + `NSVisualEffec
 
 ## Install on macOS
 
-1. Download [**`AyraPet-v1.1.0-macOS.dmg`**](https://github.com/timurabi3/ayra-pet/releases/latest/download/AyraPet-v1.1.0-macOS.dmg).
+1. Download [**`AyraPet-v1.1.1-macOS.dmg`**](https://github.com/timurabi3/ayra-pet/releases/latest/download/AyraPet-v1.1.1-macOS.dmg).
 2. Open the `.dmg` and drag **Ayra Pet.app** to **Applications**.
 3. First launch (ad-hoc signed indie build):
    - Right-click **Ayra Pet.app** in Applications → **Open** (or run `xattr -cr "/Applications/Ayra Pet.app"` in Terminal), then confirm **Open**.

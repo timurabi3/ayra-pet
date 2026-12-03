@@ -10,8 +10,8 @@ GRIP_INSET = 2.0
 EDGE_PT = 5.0             # the strip inside each free edge that resizes (2026-11-23)
 EDGE_OUTSET = 1.0         # ...reaching past the body's half-point inset to the window rim
 TOOLBAR_H = 22.0          # the controls row, at the top of a big cloud's body
-BIG_W = 420.0             # "very big": both edges at least this long
-BIG_H = 360.0
+BIG_W = 380.0             # extended cloud threshold to show the controls row
+BIG_H = 140.0
 MIN_W = 260.0             # a resized cloud never gets smaller than this
 MIN_H = 120.0
 SCREEN_MARGIN = 40.0      # nor larger than the visible screen minus this
@@ -173,9 +173,24 @@ def is_big(width, height):
 
 
 # ---------- the controls row's choices ----------
-EFFORT_LEVELS = {"glm": ("low", "medium", "high", "max"),
-                 "deepseek": ("low", "high", "max")}
-DEFAULT_EFFORT = {"glm": "low", "deepseek": "high"}
+EFFORT_LEVELS = {
+    "anthropic": ("low", "medium", "high", "max"),
+    "openai": ("low", "medium", "high", "max"),
+    "gemini": ("low", "medium", "high", "max"),
+    "deepseek": ("low", "medium", "high", "max"),
+    "openrouter": ("low", "medium", "high", "max"),
+    "glm": ("low", "medium", "high", "max"),
+    "ollama": ("low", "medium", "high", "max"),
+}
+DEFAULT_EFFORT = {
+    "anthropic": "medium",
+    "openai": "medium",
+    "gemini": "medium",
+    "deepseek": "high",
+    "openrouter": "medium",
+    "glm": "low",
+    "ollama": "medium",
+}
 EFFORT_TITLES = {"low": "Low — quick", "medium": "Medium",
                  "high": "High — thorough", "max": "Max — deepest, slowest"}
 _EFFORT_SYMBOLS = {"low": "gauge.with.dots.needle.0percent",

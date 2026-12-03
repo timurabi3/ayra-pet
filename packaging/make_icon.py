@@ -9,7 +9,7 @@ import AppKit
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-SVG_PATH = os.path.join(ROOT, "assets", "cassette", "pet-idle.svg")
+SVG_PATH = os.path.join(ROOT, "assets", "pikachu", "pet-idle.svg")
 ICONSET_DIR = os.path.join(HERE, "AyraPet.iconset")
 ICNS_PATH = os.path.join(HERE, "AyraPet.icns")
 

@@ -157,6 +157,14 @@ def _build_anthropic(cfg, api_key, messages):
             "temperature": float(cfg.get("temperature", 0.7)),
             "system": cfg.get("system_prompt", ""),
             "messages": _anthropic_messages(messages)}
+    effort = str(cfg.get("reasoning_effort") or "").strip().lower()
+    if (effort in ("medium", "high", "max")
+            and str(body["model"]).lower().startswith(("claude-3-7", "claude-sonnet-4", "claude-opus-4", "claude-4"))
+            and not any(m.get("tool_calls") for m in (messages or ()))):
+        budget = {"medium": 2048, "high": 4096, "max": 8192}[effort]
+        body["thinking"] = {"type": "enabled", "budget_tokens": budget}
+        body["max_tokens"] = max(int(body["max_tokens"]), budget + 1024)
+        body.pop("temperature", None)
     return url, headers, json.dumps(body).encode("utf-8")
 
 
@@ -193,6 +201,9 @@ def _build_openai(cfg, api_key, messages):
         "https://api.openai.com/v1/chat/completions", cfg, api_key, messages)
     data = json.loads(body)
     data["model"] = data["model"] or provider_by_id("openai")["default_model"]
+    effort = str(cfg.get("reasoning_effort") or "").strip().lower()
+    if effort in ("low", "medium", "high", "max") and str(data["model"]).lower().startswith(("o1", "o3", "o4", "gpt-5")):
+        data["reasoning_effort"] = "high" if effort == "max" else effort
     return url, headers, json.dumps(data).encode("utf-8")
 
 
@@ -203,8 +214,9 @@ def _build_deepseek(cfg, api_key, messages):
     data["model"] = data["model"] or provider_by_id("deepseek")["default_model"]
     if cfg.get("thinking") in ("enabled", "disabled"):
         data["thinking"] = {"type": cfg["thinking"]}
-    if cfg.get("reasoning_effort") in ("low", "high", "max"):
-        data["reasoning_effort"] = cfg["reasoning_effort"]
+    effort = str(cfg.get("reasoning_effort") or "").strip().lower()
+    if effort in ("low", "medium", "high", "max"):
+        data["reasoning_effort"] = "high" if effort == "medium" else effort
     return url, headers, json.dumps(data).encode("utf-8")
 
 
@@ -213,6 +225,9 @@ def _build_openrouter(cfg, api_key, messages):
         "https://openrouter.ai/api/v1/chat/completions", cfg, api_key, messages)
     data = json.loads(body)
     data["model"] = data["model"] or provider_by_id("openrouter")["default_model"]
+    effort = str(cfg.get("reasoning_effort") or "").strip().lower()
+    if effort in ("low", "medium", "high", "max"):
+        data["reasoning"] = {"effort": "high" if effort == "max" else effort}
     return url, headers, json.dumps(data).encode("utf-8")
 
 
@@ -270,6 +285,11 @@ def _build_ollama(cfg, api_key, messages):
                 "num_predict": int(cfg.get("max_tokens", 1024)),
                 "num_ctx": int(cfg.get("num_ctx") or OLLAMA_DEFAULT_NUM_CTX),
             }}
+    effort = str(cfg.get("reasoning_effort") or "").strip().lower()
+    if effort in ("low", "medium", "high", "max") and any(
+        k in str(body["model"]).lower() for k in ("qwen3", "deepseek-r1", "qwq", "gpt-oss")
+    ):
+        body["think"] = effort != "low"
     return url, headers, json.dumps(body).encode("utf-8")
 
 
@@ -355,6 +375,11 @@ def _build_gemini(cfg, api_key, messages):
             "generationConfig": {"temperature": float(cfg.get("temperature", 0.7)),
                                   "maxOutputTokens": int(cfg.get("max_tokens", 1024)),
                                   "topP": float(cfg.get("top_p", 1.0))}}
+    effort = str(cfg.get("reasoning_effort") or "").strip().lower()
+    if effort in ("low", "medium", "high", "max") and model.lower().startswith(("gemini-2.5", "gemini-3")):
+        body["generationConfig"]["thinkingConfig"] = {
+            "thinkingBudget": {"low": 1024, "medium": 4096, "high": 8192, "max": 16384}[effort]
+        }
     if cfg.get("system_prompt"):
         body["systemInstruction"] = {"parts": [{"text": cfg["system_prompt"]}]}
     return url, headers, json.dumps(body).encode("utf-8")
