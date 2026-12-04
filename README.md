@@ -13,8 +13,8 @@
 
 <br />
 
-<a href="https://github.com/timurabi3/ayra-pet/releases/download/v1.1.2/AyraPet-v1.1.2-macOS.dmg">
-  <img src="docs/media/btn-download.svg" alt="Download Ayra Pet for macOS (v1.1.2 DMG)" height="58" />
+<a href="https://github.com/timurabi3/ayra-pet/releases/latest/download/AyraPet-macOS.dmg">
+  <img src="docs/media/btn-download.svg" alt="Download Ayra Pet for macOS (v1.1.3 Universal DMG)" height="58" />
 </a>
 &nbsp;&nbsp;
 <a href="https://ayrapet.xyz/">
@@ -24,7 +24,7 @@
 <br />
 <br />
 
-`macOS 14+ (Apple Silicon)` &nbsp;·&nbsp; `Native AppKit Liquid Glass` &nbsp;·&nbsp; `34 Local Tools` &nbsp;·&nbsp; `Zero Telemetry` &nbsp;·&nbsp; `MIT`
+`macOS 11+ (Intel & Apple Silicon)` &nbsp;·&nbsp; `Native AppKit Liquid Glass` &nbsp;·&nbsp; `34 Local Tools` &nbsp;·&nbsp; `Zero Telemetry` &nbsp;·&nbsp; `MIT`
 
 </div>
 
@@ -153,7 +153,7 @@
 
 ## Install on macOS
 
-1. [**Download `AyraPet-v1.1.2-macOS.dmg`**](https://github.com/timurabi3/ayra-pet/releases/download/v1.1.2/AyraPet-v1.1.2-macOS.dmg) (`53.1 MB`).
+1. [**Download `AyraPet-macOS.dmg`**](https://github.com/timurabi3/ayra-pet/releases/latest/download/AyraPet-macOS.dmg) (`19.7 MB` Universal binary for Intel &amp; Apple Silicon, `macOS 11+`).
 2. Open the disk image and drag **Ayra Pet.app** into **Applications**.
 3. First launch (ad-hoc signed indie release): right-click **Ayra Pet.app → Open** once, or clear quarantine in Terminal:
    ```bash
@@ -165,8 +165,8 @@
 <summary><strong>Verify SHA-256 Checksum &amp; All 9 × 7 State Sheets</strong></summary>
 
 ```text
-SHA-256 (AyraPet-v1.1.2-macOS.dmg)
-25c5e5e01b81b973d7bc1124e69eebccffec0ab45cb2196c0803f181cfe6371d
+SHA-256 (AyraPet-v1.1.3-macOS.dmg / AyraPet-macOS.dmg)
+de1f534b6c01b96f3f791c81653be4afa79ca8c938391b41af2280669fc19694
 ```
 
 ![Hello Kitty scoped Liquid Glass chat bubble](docs/hellokitty-bubble.png)
@@ -185,7 +185,7 @@ chmod +x packaging/build_dmg.sh
 ./packaging/build_dmg.sh
 ```
 
-Outputs `dist/Ayra Pet.app` and `dist/AyraPet-v1.1.2-macOS.dmg`.
+Outputs `dist/Ayra Pet.app`, `dist/AyraPet-v1.1.3-macOS.dmg`, and `dist/AyraPet-macOS.dmg`.
 
 </details>
 

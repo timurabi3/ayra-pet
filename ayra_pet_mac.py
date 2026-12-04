@@ -58,6 +58,7 @@ import cloud_controls
 import conversation_store
 import glass
 import permissions
+import mcp_bridge
 import providers
 import settings_ui
 import task_runner
@@ -221,6 +222,7 @@ class Roamer:
         self.phase = 0.0
         self.facing = 1.0
         self.drag_origin = None            # (x, y, when) - "you shooed me from here"
+        self._next_evade_at = 0.0
 
     @property
     def pet_size(self):
@@ -349,20 +351,19 @@ class Roamer:
             float(self.cfg.get("motion", "pause_max_s", default=5.0)))
 
     def step(self, dt, state, screen, visible):
-        self.phase += dt * 2.0
         if not self.cfg.get("motion", "roam_enabled", default=True):
-            return                          # "Stay put": bob phase still runs,
+            return                          # "Stay put": stationary without wasting CPU
         roam = BEHAVIOUR[state]["roam"] or self.cfg.get("motion", "roam_always", default=False)
         if not roam:
             return
 
-        # Proactively evade occupied space: if our current spot or target
-        # became high-cost (e.g. front window, cursor or text moved under us),
-        # wake up from pause and steer away to a clear space.
+        # Proactively evade occupied space at up to 4 Hz rather than every 16 ms
+        # frame, saving cursor/overlap math while idle on older CPUs.
         now = time.time()
         drag_cooldown = (self.drag_origin is not None and
                          (now - self.drag_origin[2]) < float(self.cfg.get("drag", "resume_seconds", default=15)))
-        if not drag_cooldown:
+        if not drag_cooldown and now >= getattr(self, "_next_evade_at", 0.0):
+            self._next_evade_at = now + 0.25
             current_cost = self.cost(self.x, self.y, screen, visible)
             if current_cost >= 0.50:
                 self.pause = 0.0
@@ -373,6 +374,7 @@ class Roamer:
         if self.pause > 0:
             self.pause -= dt
             return
+        self.phase += dt * 2.0
         tx, ty = self.target
         dx, dy = tx - self.x, ty - self.y
         distance = math.hypot(dx, dy)
@@ -688,6 +690,9 @@ class PetController(NSObject):
         self._next_update_poll_at = time.time() + 12.0
         self._last = time.time()
         self._tick_marks = []
+        self._last_pet_origin = None
+        self._last_bubble_origin = None
+        self._last_drawn_pet = None
 
         size = self.roamer.pet_size
         self.pet_window = _panel(NSMakeRect(0, 0, size, size), False)
@@ -940,6 +945,8 @@ class PetController(NSObject):
             self.images[state] = image
         self.pet_view.setFrameSize_(NSMakeSize(size, size))
         self.pet_window.setContentSize_(NSMakeSize(size, size))
+        self._last_drawn_pet = None
+        self._last_pet_origin = None
 
     @objc.python_method
     def apply_look(self):
@@ -963,15 +970,57 @@ class PetController(NSObject):
             self.resize_chat()
             self.mark_transcript_dirty()
         self._sync_voice_locale()
+        self._last_pet_origin = None
+        self._last_bubble_origin = None
+        self._last_drawn_pet = None
         if getattr(self, "_tick_timer", None) is not None:
-            self._schedule_tick_timer()
+            self._schedule_tick_timer(idle=not self._needs_fast_tick())
         self.pet_view.setNeedsDisplay_(True)
         self.bubble_view.setNeedsDisplay_(True)
 
     @objc.python_method
-    def _schedule_tick_timer(self):
-        """Run tick_ at the configured frame rate, staying active during drags and menus."""
-        frame_ms = max(8.0, float(self.cfg.get("motion", "frame_ms", default=16)))
+    def _needs_fast_tick(self):
+        """True only while a gesture, animation, turn, voice session, or active walk runs."""
+        if getattr(self, "snoozed_until", 0.0):
+            return False
+        if (getattr(self, "_dragging", False)
+                or getattr(self, "_cloud_dragging", False)
+                or getattr(self, "_cloud_resizing", False)
+                or getattr(self, "_chat_tween", None) is not None
+                or getattr(self, "_growth", None) is not None
+                or getattr(self, "_toolbar_tween", None) is not None
+                or getattr(self, "_scroll_spring", None) is not None
+                or getattr(self, "_chat_pos_spring", None) is not None
+                or getattr(self, "_chat_close_at", None) is not None
+                or getattr(self, "_tardis_pet_fx", None) is not None
+                or time.time() < getattr(self, "_live_scroll_until", 0.0)):
+            return True
+        strip = getattr(self, "thought_strip", None)
+        if strip is not None and (strip.target_height() > 0.0 or strip.retiring()):
+            return True
+        if self._turn_running():
+            return True
+        voice = getattr(self, "voice", None)
+        if voice is not None and voice.active():
+            return True
+        if not self.chat_open and self.cfg.get("motion", "roam_enabled", default=True):
+            roam = BEHAVIOUR[self.state]["roam"] or self.cfg.get("motion", "roam_always", default=False)
+            if roam and self.roamer.pause <= 0:
+                return True
+        return False
+
+    @objc.python_method
+    def _wake_tick(self):
+        if getattr(self, "_tick_timer", None) is not None:
+            self._schedule_tick_timer(idle=False)
+
+    @objc.python_method
+    def _schedule_tick_timer(self, idle=None):
+        """Run tick_ at active frame rate during motion/UI, or 8 Hz while calm/idle."""
+        if idle is None:
+            idle = not self._needs_fast_tick()
+        base_ms = max(8.0, float(self.cfg.get("motion", "frame_ms", default=16)))
+        frame_ms = max(base_ms, 125.0) if idle else base_ms
         if (getattr(self, "_tick_timer", None) is not None
                 and getattr(self, "_tick_frame_ms", None) == frame_ms):
             return
@@ -1014,8 +1063,22 @@ class PetController(NSObject):
     @objc.python_method
     def place(self):
         size = self.roamer.pet_size
-        bob = math.sin(self.roamer.phase) * BEHAVIOUR[self.state]["bob"]
-        self.pet_window.setFrameOrigin_((self.roamer.x, self.roamer.y + bob))
+        stationary = (
+            self.chat_open
+            or self._reduce_motion()
+            or (self.state == "idle" and (
+                not self.cfg.get("motion", "roam_enabled", default=True)
+                or self.roamer.pause > 0
+            ))
+        )
+        bob = 0.0 if stationary else math.sin(self.roamer.phase) * BEHAVIOUR[self.state]["bob"]
+        ox = round(self.roamer.x * 2.0) / 2.0
+        oy = round((self.roamer.y + bob) * 2.0) / 2.0
+        origin = (ox, oy)
+        pet_moved = origin != getattr(self, "_last_pet_origin", None)
+        if pet_moved:
+            self._last_pet_origin = origin
+            self.pet_window.setFrameOrigin_(origin)
         if self.bubble_visible():
             screen, _ = self.geometry()
             bw, _, gap = self.roamer.bubble_box()
@@ -1033,35 +1096,40 @@ class PetController(NSObject):
                 glass.apply_shape(self.bubble_fx, bw, bh, "above", self.bubble_radius,
                                   target=target)
                 self.bubble_view.setNeedsDisplay_(True)
-            self.bubble_window.setFrameOrigin_((left, bottom))
+            b_origin = (round(left * 2.0) / 2.0, round(bottom * 2.0) / 2.0)
+            if b_origin != getattr(self, "_last_bubble_origin", None):
+                self._last_bubble_origin = b_origin
+                self.bubble_window.setFrameOrigin_(b_origin)
             if not self.bubble_window.isVisible():
                 self.bubble_window.orderFrontRegardless()
         elif self.bubble_window.isVisible():
             self.bubble_window.orderOut_(None)
+            self._last_bubble_origin = None
+        return pet_moved
 
     # ---------- timers ----------
     def tick_(self, timer):
         now = time.time()
         dt = min(0.25, now - self._last)
         self._last = now
-        # Frame-pacing probe: one summary line per 250 frames. The pet has no
-        # other telemetry, and "it feels laggy" reports need numbers — p50/p95
-        # of the real tick interval plus the worst gap.
-        self._tick_marks.append(now)
-        if len(self._tick_marks) >= 250:
-            marks = self._tick_marks
-            self._tick_marks = []
-            gaps = [b - a for a, b in zip(marks, marks[1:])]
-            gaps.sort()
-            p50 = gaps[len(gaps) // 2]
-            p95 = gaps[int(len(gaps) * 0.95)]
-            print(f"[ayra-pet] fps-probe: n={len(gaps)} p50={p50*1000:.0f}ms "
-                  f"p95={p95*1000:.0f}ms max={gaps[-1]*1000:.0f}ms "
-                  f"(target {float(self.cfg.get('motion', 'frame_ms', default=16)):.0f}ms)",
-                  flush=True)
+        if os.environ.get("AYRA_PET_FPS_PROBE") == "1":
+            self._tick_marks.append(now)
+            if len(self._tick_marks) >= 250:
+                marks = self._tick_marks
+                self._tick_marks = []
+                gaps = [b - a for a, b in zip(marks, marks[1:])]
+                gaps.sort()
+                p50 = gaps[len(gaps) // 2]
+                p95 = gaps[int(len(gaps) * 0.95)]
+                print(f"[ayra-pet] fps-probe: n={len(gaps)} p50={p50*1000:.0f}ms "
+                      f"p95={p95*1000:.0f}ms max={gaps[-1]*1000:.0f}ms "
+                      f"(target {float(self.cfg.get('motion', 'frame_ms', default=16)):.0f}ms)",
+                      flush=True)
         if self.snoozed_until:
             if now >= self.snoozed_until:
                 self.snoozed_until = 0.0
+                self._last_pet_origin = None
+                self._last_drawn_pet = None
                 self.pet_window.orderFrontRegardless()
                 self.place()              # re-shows the bubble only if it has content
                 print("[ayra-pet] snooze over - back on screen", flush=True)
@@ -1090,14 +1158,26 @@ class PetController(NSObject):
             self._stopping = False
             self._set_chat_placeholder(chat_bubble.CHAT_PLACEHOLDER)
         self._sync_face(now)
+        pet_moved = False
         if os.environ.get("AYRA_PET_SKIP") != "place":
-            self.place()
+            pet_moved = bool(self.place())
         if self.chat_open:
-            self.place_chat()
+            if (pet_moved
+                    or self._chat_pos_spring is not None
+                    or self._chat_tween is not None
+                    or self._growth is not None
+                    or self._toolbar_tween is not None):
+                self.place_chat()
             if not self.cloud_controls.isHidden():
                 self.cloud_controls.set_running(self._turn_running())
         if os.environ.get("AYRA_PET_SKIP") != "draw":
-            self.pet_view.setNeedsDisplay_(True)
+            draw_sig = (self.state, self.roamer.facing)
+            if (draw_sig != getattr(self, "_last_drawn_pet", None)
+                    or getattr(self, "_tardis_pet_fx", None) is not None):
+                self._last_drawn_pet = draw_sig
+                self.pet_view.setNeedsDisplay_(True)
+        if getattr(self, "_tick_timer", None) is not None:
+            self._schedule_tick_timer(idle=not self._needs_fast_tick())
 
     @objc.python_method
     def _sync_face(self, now):
@@ -1116,8 +1196,9 @@ class PetController(NSObject):
             if self.settings is not None:
                 self.settings.refresh()
             print("[ayra-pet] behaviour reloaded", flush=True)
-        screen, _ = self.geometry()
-        self.sampler.sample(screen[3], own_pids=(os.getpid(),))
+        if not self.snoozed_until and not self.chat_open and self.cfg.get("motion", "roam_enabled", default=True):
+            screen, _ = self.geometry()
+            self.sampler.sample(screen[3], own_pids=(os.getpid(),))
         self._maybe_auto_check_updates()
 
     @objc.python_method
@@ -1255,6 +1336,7 @@ class PetController(NSObject):
         """The prompt wrapped onto another line (or lost one): the cloud follows,
         animated — same motion the streamed reply uses."""
         if self.chat_open:
+            self._wake_tick()
             self.resize_chat()
             self.chat_view.setNeedsDisplay_(True)
 
@@ -1812,6 +1894,7 @@ class PetController(NSObject):
         is an edge or corner from cloud_controls.handle_at, the grip's corner
         by default."""
         self._cloud_resizing = True
+        self._wake_tick()
         self._resize_handle = handle or cloud_controls.grip_corner(self.chat_side)
         self._growth = None                  # the hand owns the size now
         self._chat_tween = None
@@ -2281,6 +2364,7 @@ class PetController(NSObject):
             self.chat_shows_settled = True
         self._chat_close_at = None
         self.chat_open = True
+        self._wake_tick()
         self._scroll_last_set = 0.0          # a fresh open anchors at the top
         self._sync_thought_strip(motion=False)   # opened mid-thought: show it as it is
         self.resize_chat()
@@ -2313,6 +2397,7 @@ class PetController(NSObject):
             return
         self._chat_close_at = time.time() + chat_bubble.bubble_close_duration(
             getattr(self, "_skin", ""), reduce_motion=self._reduce_motion())
+        self._wake_tick()
         self._animate_chat_layer(opening=False)
 
     @objc.python_method
@@ -2941,6 +3026,7 @@ class PetController(NSObject):
         self.refresh_transcript()
         self._anchor_transcript()
         self._agent_cancel.clear()
+        self._wake_tick()
         self._agent_thread = threading.Thread(target=self._run_agent, daemon=True)
         self._agent_thread.start()
 
@@ -3240,6 +3326,7 @@ class PetController(NSObject):
     def drag_begin(self, event):
         location = NSEvent.mouseLocation()
         self._dragging = True
+        self._wake_tick()
         self._mouse_down_at = (location.x, location.y)
         self._grab = (location.x - self.roamer.x, location.y - self.roamer.y)
 
@@ -3284,6 +3371,7 @@ class PetController(NSObject):
     def cloud_drag_begin(self, event):
         location = NSEvent.mouseLocation()
         self._cloud_dragging = True
+        self._wake_tick()
         self._cloud_down_at = (location.x, location.y)
         # Anchored on the real frame, same reason as the transcript bubble:
         # while the cloud is clamped against a screen edge the derived origin
@@ -3341,6 +3429,7 @@ class PetController(NSObject):
     def bubble_drag_begin(self, event):
         location = NSEvent.mouseLocation()
         self._dragging = True
+        self._wake_tick()
         self._mouse_down_at = (location.x, location.y)
         # Grab against the bubble's real frame, not its derived one. When the
         # bubble is clamped against a screen edge the two differ, and anchoring
@@ -3713,6 +3802,7 @@ def main():
     controller = PetController.alloc().initWithConfig_(cfg)
     app.setDelegate_(controller)
     print("[ayra-pet] running - right-click the pet for the menu", flush=True)
+    mcp_bridge.prewarm()
     app.run()
 
 

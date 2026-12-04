@@ -1,17 +1,19 @@
-"""Curated MCP stdio client for Ayra's Mac browser and web tools.
+"""Curated pure-stdlib MCP stdio client for Ayra's Mac browser and web tools.
 
-Only exact server/tool pairs listed here can be invoked. Each call performs a
-fresh protocol handshake and verifies the advertised tool name; one broken
-server does not remove the other servers or the local scheduler.
+Speaks MCP JSON-RPC 2.0 over newline-delimited stdio using only Python's
+standard library (zero third-party `mcp`/`pydantic`/`anyio` dependencies so the
+Universal2 macOS bundle runs natively on both Intel x86_64 and Apple Silicon).
 """
 from __future__ import annotations
 
-import asyncio
 import json
 import os
+import queue
+import shutil
+import subprocess
+import threading
 import time
 from dataclasses import dataclass
-from datetime import timedelta
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -48,67 +50,236 @@ MAX_RESULT_CHARS = 4000
 MAX_ARGUMENT_BYTES = 16384
 _HEALTH_CACHE = {}
 HEALTH_TTL_SECONDS = 60
+FIRST_CHECK_WAIT_SECONDS = 6
+_REFRESHING = {}
+_REFRESH_LOCK = threading.Lock()
+
+
+def _search_path():
+    extra = [str(Path.home() / ".local/bin"), str(Path.home() / ".npm-global/bin"),
+             "/opt/homebrew/bin", "/usr/local/bin"]
+    current = os.environ.get("PATH", "")
+    parts = extra + ([current] if current else [])
+    return os.pathsep.join(parts)
+
+
+def _resolve_command(command):
+    p = Path(command)
+    if p.is_file():
+        return str(p)
+    return shutil.which(command, path=_search_path())
 
 
 def _precondition(server_name):
     spec = SERVERS.get(server_name)
-    if spec is None or not Path(spec.command).is_file():
+    if spec is None or not _resolve_command(spec.command):
         return False
-    # Exa starts and advertises tools without a key, then fails on every real
-    # query. Do not offer it to the model unless this process can authenticate.
     if server_name == "exa" and not os.environ.get("EXA_API_KEY"):
         return False
     return True
 
 
-def _params(server_name):
-    from mcp import StdioServerParameters
-
-    spec = SERVERS[server_name]
+def _server_env(server_name):
     env = os.environ.copy()
-    # launchd gives the Pet only /usr/bin:/bin:/usr/sbin:/sbin. Exa's
-    # /usr/bin/env node shebang (and browser child processes) need the local
-    # Node installation even though interactive-shell handshakes work.
-    search_path = [str(Path.home() / ".local/bin"), "/opt/homebrew/bin"]
-    env["PATH"] = os.pathsep.join(search_path + [env.get("PATH", "")])
+    env["PATH"] = _search_path()
     if server_name == "scrapling":
         env["PYTHONPATH"] = ""
     if server_name == "agent-browser":
         env["AGENT_BROWSER_SESSION"] = "ayra-standby"
-    return StdioServerParameters(command=spec.command, args=list(spec.args), env=env)
+    return env
 
 
-async def _discover(server_name):
-    from mcp import ClientSession
-    from mcp.client.stdio import stdio_client
+class _StdioMcpClient:
+    """Minimal synchronous JSON-RPC 2.0 client over stdio."""
 
+    def __init__(self, command, args, env, timeout=15):
+        self._proc = subprocess.Popen(
+            [command, *args],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            env=env,
+        )
+        self._lines = queue.Queue()
+        self._next_id = 0
+        self._timeout = float(timeout)
+        self._reader = threading.Thread(target=self._read_loop, daemon=True)
+        self._reader.start()
+
+    def _read_loop(self):
+        try:
+            stdout = self._proc.stdout
+            if stdout is None:
+                return
+            for raw in iter(stdout.readline, b""):
+                line = raw.decode("utf-8", "replace").strip()
+                if line:
+                    self._lines.put(line)
+        except Exception:
+            pass
+        finally:
+            self._lines.put(None)
+
+    def _send(self, payload):
+        assert self._proc.stdin is not None
+        data = (json.dumps(payload, separators=(",", ":")) + "\n").encode("utf-8")
+        self._proc.stdin.write(data)
+        self._proc.stdin.flush()
+
+    def request(self, method, params=None, timeout=None):
+        self._next_id += 1
+        req_id = self._next_id
+        msg = {"jsonrpc": "2.0", "id": req_id, "method": method}
+        if params is not None:
+            msg["params"] = params
+        self._send(msg)
+        deadline = time.monotonic() + float(self._timeout if timeout is None else timeout)
+        while True:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise TimeoutError(f"MCP request timed out: {method}")
+            try:
+                line = self._lines.get(timeout=remaining)
+            except queue.Empty:
+                raise TimeoutError(f"MCP request timed out: {method}") from None
+            if line is None:
+                raise MCPUnavailable("MCP server closed stdout unexpectedly")
+            try:
+                resp = json.loads(line)
+            except ValueError:
+                continue
+            if not isinstance(resp, dict) or resp.get("id") != req_id:
+                continue
+            if "error" in resp and resp["error"] is not None:
+                err = resp["error"]
+                detail = err.get("message") if isinstance(err, dict) else str(err)
+                raise MCPUnavailable(f"MCP error: {detail}")
+            return resp.get("result") or {}
+
+    def initialize(self):
+        self.request(
+            "initialize",
+            {
+                "protocolVersion": "2024-11-05",
+                "capabilities": {},
+                "clientInfo": {"name": "ayra-pet", "version": "1.1.3"},
+            },
+        )
+        self._send({"jsonrpc": "2.0", "method": "notifications/initialized"})
+
+    def list_tools(self, cursor=None):
+        params = {"cursor": cursor} if cursor else {}
+        return self.request("tools/list", params)
+
+    def call_tool(self, name, arguments):
+        return self.request("tools/call", {"name": name, "arguments": arguments})
+
+    def close(self):
+        try:
+            if self._proc.stdin is not None:
+                self._proc.stdin.close()
+        except Exception:
+            pass
+        try:
+            self._proc.terminate()
+            self._proc.wait(timeout=1.5)
+        except Exception:
+            try:
+                self._proc.kill()
+                self._proc.wait(timeout=1.0)
+            except Exception:
+                pass
+
+
+def _open_client(server_name, timeout):
+    spec = SERVERS[server_name]
+    cmd = _resolve_command(spec.command)
+    if not cmd:
+        raise MCPUnavailable("MCP command not found")
+    client = _StdioMcpClient(cmd, spec.args, _server_env(server_name), timeout=timeout)
+    try:
+        client.initialize()
+        return client
+    except Exception:
+        client.close()
+        raise
+
+
+def _discover(server_name):
+    client = _open_client(server_name, timeout=6.0)
     names = set()
-    with open(os.devnull, "w") as errors:
-        async with stdio_client(_params(server_name), errlog=errors) as (read, write):
-            async with ClientSession(read, write) as session:
-                await session.initialize()
-                cursor = None
-                for _page in range(5):
-                    listed = await session.list_tools(cursor=cursor)
-                    names.update(tool.name for tool in listed.tools)
-                    cursor = listed.nextCursor
-                    if not cursor:
-                        break
+    try:
+        cursor = None
+        for _page in range(5):
+            listed = client.list_tools(cursor=cursor)
+            for tool in listed.get("tools") or ():
+                if isinstance(tool, dict) and tool.get("name"):
+                    names.add(str(tool["name"]))
+            cursor = listed.get("nextCursor")
+            if not cursor:
+                break
+    finally:
+        client.close()
     return names
+
+
+def _check(server_name):
+    try:
+        names = _discover(server_name)
+    except Exception:
+        names = set()
+    _HEALTH_CACHE[server_name] = (time.monotonic(), names)
+    return names
+
+
+def _refresh_later(server_name):
+    with _REFRESH_LOCK:
+        running = _REFRESHING.get(server_name)
+        if running is not None:
+            return running
+        done = threading.Event()
+        running = _REFRESHING[server_name] = (done, time.monotonic())
+
+    def run():
+        try:
+            _check(server_name)
+        finally:
+            with _REFRESH_LOCK:
+                _REFRESHING.pop(server_name, None)
+            done.set()
+
+    threading.Thread(target=run, name=f"mcp-health-{server_name}", daemon=True).start()
+    return running
+
+
+def prewarm():
+    """Start background discovery for available MCP servers without blocking launch."""
+    started = []
+    for server_name in SERVERS:
+        if server_name not in _HEALTH_CACHE and _precondition(server_name):
+            _refresh_later(server_name)
+            started.append(server_name)
+    return started
 
 
 def available(server_name, tool_name=None):
     if not _precondition(server_name):
         return False
     cached = _HEALTH_CACHE.get(server_name)
-    if cached and time.monotonic() - cached[0] < HEALTH_TTL_SECONDS:
-        names = cached[1]
-    else:
-        try:
-            names = asyncio.run(asyncio.wait_for(_discover(server_name), timeout=6))
-        except Exception:
-            names = set()
-        _HEALTH_CACHE[server_name] = (time.monotonic(), names)
+    if cached is None:
+        for other in SERVERS:
+            if other != server_name and other not in _HEALTH_CACHE and _precondition(other):
+                _refresh_later(other)
+        done, started = _refresh_later(server_name)
+        remaining = FIRST_CHECK_WAIT_SECONDS - (time.monotonic() - started)
+        if remaining > 0:
+            done.wait(remaining)
+        cached = _HEALTH_CACHE.get(server_name)
+        if cached is None:
+            return False
+    elif time.monotonic() - cached[0] >= HEALTH_TTL_SECONDS:
+        _refresh_later(server_name)
+    names = cached[1]
     return (tool_name in names if tool_name is not None
             else bool(names & SERVERS[server_name].allowed))
 
@@ -127,39 +298,50 @@ def http_url(value):
 
 
 def _render(result):
-    if result.isError:
+    if isinstance(result, dict):
+        is_error = bool(result.get("isError"))
+        content = result.get("content") or ()
+        structured = result.get("structuredContent")
+    else:
+        is_error = bool(getattr(result, "isError", False))
+        content = getattr(result, "content", None) or ()
+        structured = getattr(result, "structuredContent", None)
+    if is_error:
         raise MCPUnavailable("MCP tool returned an error")
-    parts = [block.text for block in result.content
-             if getattr(block, "type", None) == "text" and isinstance(block.text, str)]
-    if not parts and result.structuredContent is not None:
-        parts = [json.dumps(result.structuredContent, ensure_ascii=False)]
+    parts = []
+    for block in content:
+        if isinstance(block, dict):
+            btype, text = block.get("type"), block.get("text")
+        else:
+            btype, text = getattr(block, "type", None), getattr(block, "text", None)
+        if btype == "text" and isinstance(text, str):
+            parts.append(text)
+    if not parts and structured is not None:
+        parts = [json.dumps(structured, ensure_ascii=False)]
     if not parts:
         raise MCPUnavailable("MCP tool returned no text result")
     return "\n".join(parts)[:MAX_RESULT_CHARS]
 
 
-async def _invoke(server_name, tool_name, args):
-    from mcp import ClientSession
-    from mcp.client.stdio import stdio_client
-
+def _invoke(server_name, tool_name, args):
     spec = SERVERS[server_name]
-    with open(os.devnull, "w") as errors:
-        async with stdio_client(_params(server_name), errlog=errors) as (read, write):
-            async with ClientSession(read, write) as session:
-                await session.initialize()
-                cursor = None
-                for _page in range(5):
-                    listed = await session.list_tools(cursor=cursor)
-                    if any(tool.name == tool_name for tool in listed.tools):
-                        break
-                    cursor = listed.nextCursor
-                    if not cursor:
-                        raise MCPUnavailable("MCP server did not advertise the selected tool")
-                else:
-                    raise MCPUnavailable("MCP tool list exceeded page limit")
-                result = await session.call_tool(
-                    tool_name, args, read_timeout_seconds=timedelta(seconds=spec.timeout - 5))
-                return _render(result)
+    client = _open_client(server_name, timeout=float(spec.timeout - 5))
+    try:
+        cursor = None
+        for _page in range(5):
+            listed = client.list_tools(cursor=cursor)
+            tools_list = listed.get("tools") or ()
+            if any(isinstance(t, dict) and t.get("name") == tool_name for t in tools_list):
+                break
+            cursor = listed.get("nextCursor")
+            if not cursor:
+                raise MCPUnavailable("MCP server did not advertise the selected tool")
+        else:
+            raise MCPUnavailable("MCP tool list exceeded page limit")
+        result = client.call_tool(tool_name, args)
+        return _render(result)
+    finally:
+        client.close()
 
 
 def call(server_name, tool_name, args):
@@ -175,8 +357,7 @@ def call(server_name, tool_name, args):
     if len(encoded.encode()) > MAX_ARGUMENT_BYTES:
         raise MCPUnavailable("MCP arguments exceed the limit")
     try:
-        return asyncio.run(asyncio.wait_for(
-            _invoke(server_name, tool_name, args), timeout=spec.timeout))
+        return _invoke(server_name, tool_name, args)
     except MCPUnavailable:
         raise
     except (Exception, TimeoutError):

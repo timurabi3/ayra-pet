@@ -400,9 +400,24 @@ ICON_BUTTON_W = 24.0
 ICON_BUTTON_GAP = 3.0
 
 
+_SYMBOL_FALLBACKS = {
+    "gauge.with.dots.needle.0percent": "speedometer",
+    "gauge.with.dots.needle.33percent": "speedometer",
+    "gauge.with.dots.needle.67percent": "speedometer",
+    "gauge.with.dots.needle.100percent": "speedometer",
+    "plus.bubble": "plus.circle",
+    "checkmark.shield": "shield",
+    "lock.shield": "shield",
+    "wand.and.stars": "sparkles",
+    "bubble.left.and.bubble.right": "ellipsis.bubble",
+}
+
+
 def _symbol(name, fallback="circle"):
-    """An SF Symbol at the row's size, or the fallback when the system lacks it."""
+    """An SF Symbol at the row's size, or a macOS 11+ fallback when missing."""
+    alt = _SYMBOL_FALLBACKS.get(name, fallback)
     image = (NSImage.imageWithSystemSymbolName_accessibilityDescription_(name, None)
+             or NSImage.imageWithSystemSymbolName_accessibilityDescription_(alt, None)
              or NSImage.imageWithSystemSymbolName_accessibilityDescription_(fallback, None))
     if image is None:
         return None
