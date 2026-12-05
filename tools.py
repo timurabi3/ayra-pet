@@ -45,6 +45,7 @@ Web: web_search searches via DuckDuckGo and web_fetch reads web pages cleanly (p
 Screen: screen_read lists the frontmost window's accessibility outline; ui_click, ui_type, ui_key, and app_open interact with apps; screenshot captures pixels when needed. The first screen read in a conversation asks the user once for consent. Password managers, System Settings, and terminals are blocked.
 Memory: remember persists durable user preferences or facts across conversations (`always=true` for standing instructions), forget removes them, and recall searches memory. Never store secrets.
 Tasks: schedule_task runs a prompt later or on a schedule and delivers a notification/chat note; list_tasks shows active schedules; cancel_task removes one.
+Cursor: where screen_read cannot reach, ui_inspect pins a window (inspect_token, 60 s), then cursor_click/move/drag/scroll/type/key/batch act with it and confirm=true (else a dry run). mode="background" keeps the user's pointer; "pointer" needs the app in front. After a right-click, inspect the menu window it names.
 Helpers: delegate dispatches 1 to 4 read-only research questions in parallel.
 Verify before claiming: read back what you wrote or run what you changed."""
 
@@ -539,4 +540,5 @@ import file_tools  # noqa: E402,F401  registers write_file, edit_file, find_file
 import screen_tools  # noqa: E402,F401  registers screen_read, screenshot, ui_click, ui_type, ui_key, app_open
 import memory_tools  # noqa: E402,F401  registers remember, forget, recall
 import task_tools  # noqa: E402,F401  registers schedule_task, list_tasks, cancel_task
-import subagents  # noqa: E402,F401  registers delegate
+import subagents  # noqa: E402,F401  registers delegate, delegate_cursors
+import ui_control  # noqa: E402,F401  registers ui_* and cursor_* (virtual cursors)

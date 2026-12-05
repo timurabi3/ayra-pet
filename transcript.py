@@ -45,8 +45,17 @@ SUMMARY_PREFIX = "[Summary of the earlier conversation]\n"
 # marker counts, and only for a file inside vision.SCREENS_DIR (screen_image).
 SCREEN_MARK = "⟦screen:"
 SCREEN_MARK_END = "⟧"
-IMAGE_TOOLS = frozenset({"screenshot"})
+IMAGE_TOOLS = frozenset({"screenshot", "ui_inspect", "ui_zoom"})
 CONSENT_TEXT = "lets Ayra see your screen for the rest of this conversation — Run or Skip"
+
+
+def consent_text(event):
+    """What Run grants, for the awaiting row: the screen, or one app for the cursor."""
+    grant = str(event.get("consent") or "")
+    if grant.startswith("ui:"):
+        reason = event.get("consent_reason") or f"lets Ayra's cursor act in {grant[3:]}"
+        return f"{reason} for the rest of this conversation — Run or Skip"
+    return CONSENT_TEXT
 
 
 class Transcript:
@@ -572,7 +581,7 @@ def row_parts(event, expanded=False):
     if kind == "tool":
         head = f"{event['name']}({format_args(event['args'])})"
         if event["status"] == "awaiting":
-            return head, (CONSENT_TEXT if event.get("consent")
+            return head, (consent_text(event) if event.get("consent")
                           else "waiting for you: Run or Skip")
         detail = event["error"] if event["status"] == "error" else event["result"]
         if detail and event["name"] in IMAGE_TOOLS:

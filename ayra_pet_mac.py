@@ -811,6 +811,7 @@ class PetController(NSObject):
         self._chat_tween = None
         self._growth = None
         self._scroll_last_set = 0.0
+        self._chat_follow_tail = False     # a freshly opened idle cloud starts at the newest row
         self._scroll_spring = None
         self._live_scroll_until = 0.0
         self._chat_pos_spring = None
@@ -844,6 +845,14 @@ class PetController(NSObject):
         except tasks.TaskError as exc:
             scheduled = f"unreadable ({exc})"
         print(f"[ayra-pet] tasks: {scheduled} scheduled", flush=True)
+        # Ayra's virtual cursors are drawn by this process: one click-through
+        # arrow per cursor, created on first use.
+        try:
+            import cursor_overlay
+            import ui_control
+            ui_control.set_overlay(cursor_overlay.CursorOverlay())
+        except Exception as exc:
+            print(f"[ayra-pet] cursor overlay unavailable: {exc}", flush=True)
         self._transcript_dirty = False
         self.chat_radius = float(cfg.get("chat", "radius_pt", default=glass.RADII["chat"]))
         self.chat_max_h = float(cfg.get("chat", "max_height_pt", default=300))
@@ -2451,8 +2460,12 @@ class PetController(NSObject):
             self.chat_shows_settled = True
         self._chat_close_at = None
         self.chat_open = True
+        self._chat_follow_tail = True
         self._wake_tick()
-        self._scroll_last_set = 0.0          # a fresh open anchors at the top
+        try:
+            self._scroll_last_set = float(self.chat_scroll.contentView().bounds().origin.y)
+        except Exception:
+            self._scroll_last_set = 0.0
         self._sync_thought_strip(motion=False)   # opened mid-thought: show it as it is
         self.resize_chat()
         self.place_chat(snap=True)
@@ -2472,6 +2485,7 @@ class PetController(NSObject):
     @objc.python_method
     def close_chat(self, *, immediate=False):
         self.chat_open = False
+        self._chat_follow_tail = False
         self.chat_state.closed()
         self._chat_tween = None
         self._chat_tween_mode = None
@@ -2878,6 +2892,8 @@ class PetController(NSObject):
             return max(self._newest_exchange_top(), tail) if self._voice_session_open() else tail
         if self._voice_session_open():
             return self._newest_exchange_top()
+        if getattr(self, "_chat_follow_tail", False):
+            return tail
         return 0.0
 
     @objc.python_method
@@ -2911,8 +2927,8 @@ class PetController(NSObject):
 
     @objc.python_method
     def _anchor_transcript(self):
-        """Track the live stream smoothly at 60fps while thinking/talking, hold the
-        top when settled, and never fight the reader's manual scroll position."""
+        """Track the live stream smoothly at 60fps while thinking/talking, open
+        an idle cloud at its newest row, and never fight manual scrolling."""
         try:
             current = float(self.chat_scroll.contentView().bounds().origin.y)
         except Exception:

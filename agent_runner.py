@@ -6,6 +6,7 @@ import os
 import sys
 import threading
 import time
+import uuid
 
 import agent_loop
 import attachments
@@ -21,6 +22,12 @@ import tools
 from transcript import Transcript, row_body
 
 _turn_state = threading.local()      # the configuration of the turn on this thread
+
+
+def current_turn_id():
+    """An id for the agent turn running on this thread (ui_control budgets per turn),
+    or None outside a turn."""
+    return getattr(_turn_state, "turn_id", None)
 
 
 def current_cfg():
@@ -217,6 +224,8 @@ def run_local_turn(transcript, cfg_data, *, workspace=None, **options):
     """Run the newest user row of `transcript` to an answer (_run_local_turn),
     with `cfg_data` visible to the tools on this thread through current_cfg()."""
     previous = getattr(_turn_state, "cfg", None)
+    previous_turn = getattr(_turn_state, "turn_id", None)
+    _turn_state.turn_id = uuid.uuid4().hex
     if workspace is not None:
         workspace = os.path.realpath(workspace)
         if not os.path.isdir(workspace) or permissions.path_denied_reason(workspace, write=True):
@@ -230,6 +239,7 @@ def run_local_turn(transcript, cfg_data, *, workspace=None, **options):
             _run_local_turn(transcript, cfg_data, workspace=workspace, **options)
     finally:
         _turn_state.cfg = previous
+        _turn_state.turn_id = previous_turn
 
 
 def _run_local_turn(transcript, cfg_data, *, workspace=None, mode="auto", ask=None, on_change=None,

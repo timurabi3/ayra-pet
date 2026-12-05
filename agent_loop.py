@@ -150,6 +150,7 @@ def _handle_call(transcript, call, *, run_tool, danger_of, mode, ask, changed,
     if decision.action == "ask":
         if decision.grant:
             transcript.events[-1]["consent"] = decision.grant   # the row says what Run grants
+            transcript.events[-1]["consent_reason"] = decision.reason
         transcript.update_tool(call_id, status="awaiting")
         changed()
         if not (ask and ask(transcript.events[-1])):
@@ -161,6 +162,7 @@ def _handle_call(transcript, call, *, run_tool, danger_of, mode, ask, changed,
 
     transcript.update_tool(call_id, status="running")
     changed()
+    permissions.set_call_grants(grants)          # delegate_cursors hands app grants on
     try:
         result = run_tool(name, args)
     except Exception as exc:                     # any tool failure is model-visible

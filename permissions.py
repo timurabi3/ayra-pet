@@ -12,6 +12,7 @@ The denylist below applies in every mode, including `auto`.
 import collections
 import os
 import re
+import threading
 
 MODES = ("auto", "ask", "readonly")
 DEFAULT_MODE = "auto"
@@ -92,8 +93,30 @@ READ_FILE_TOOLS = frozenset({"read_file", "list_dir", "find_files", "search_file
 WRITE_FILE_TOOLS = frozenset({"write_file", "edit_file"})
 
 # The first look at the screen in a conversation always asks once for consent.
-SCREEN_TOOLS = frozenset({"screen_read", "screenshot"})
+# ui_control's reads look at the screen as well.
+SCREEN_TOOLS = frozenset({"screen_read", "screenshot",
+                          "ui_windows", "ui_inspect", "ui_zoom", "ui_wait_for"})
 SCREEN_GRANT = "screen"
+
+# A REAL cursor action (confirm=true) lands in another program, so it needs this
+# conversation's consent for that app, asked once per app in EVERY mode — auto
+# included — and refused in readonly. A dry run posts nothing and runs like a read.
+# ui_control sets `ui_gate`: (tool, args) -> {"grant", "label"} | {"deny": reason} | None.
+UI_ACTION_TOOLS = frozenset({"cursor_click", "cursor_move", "cursor_drag", "cursor_scroll",
+                             "cursor_type", "cursor_key", "cursor_batch", "ui_selftest"})
+ui_gate = None
+
+# The consents of the conversation whose tool is running on this thread, so a tool
+# that starts helpers (subagents.delegate_cursors) can hand them the app grants.
+_call = threading.local()
+
+
+def set_call_grants(grants):
+    _call.grants = grants
+
+
+def call_grants():
+    return getattr(_call, "grants", None)
 
 # Directories no file tool reads or writes.
 _PRIVATE_DIRS = (".ssh", ".gnupg", ".aws", ".kube", "Library/Keychains")
@@ -166,6 +189,19 @@ def decide(mode, danger, tool_name, args, grants=()):
             reason = path_denied_reason(path, write=tool_name in WRITE_FILE_TOOLS)
             if reason:
                 return Decision("deny", f"{path} {reason}")
+
+    if tool_name in UI_ACTION_TOOLS:
+        if args.get("confirm") is not True:
+            return Decision("allow", "")             # a dry run posts nothing
+        if mode == "readonly":
+            return Decision("deny", "read-only mode is on")
+        need = ui_gate(tool_name, args) if ui_gate is not None else None
+        if need and need.get("deny"):
+            return Decision("deny", need["deny"])
+        if need and need.get("grant") not in (grants or ()):
+            return Decision("ask", f"lets Ayra's cursor click and type in {need['label']}",
+                            need["grant"])
+        return Decision("allow", "")
 
     if tool_name in SCREEN_TOOLS and SCREEN_GRANT not in (grants or ()):
         return Decision("ask", "looks at your screen", SCREEN_GRANT)
