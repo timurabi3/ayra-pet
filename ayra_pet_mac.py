@@ -1494,8 +1494,10 @@ class PetController(NSObject):
                 pass                          # layout must never break the app
         self._update_scroll_fade()
         # The resize zones are cut around the field, the controls row and the
-        # mic chip, which all just moved: the cursor rects follow them.
-        self.chat_window.invalidateCursorRectsForView_(self.chat_view)
+        # mic chip. During a drag AppKit already owns the cursor; rebuilding all
+        # cursor rects on every frame only adds layout churn. Refresh on mouse-up.
+        if not self._cloud_resizing:
+            self.chat_window.invalidateCursorRectsForView_(self.chat_view)
 
     @objc.python_method
     def _set_chat_height(self, height):
@@ -1989,6 +1991,18 @@ class PetController(NSObject):
         """A resize handle was pressed at `location` (screen points): `handle`
         is an edge or corner from cloud_controls.handle_at, the grip's corner
         by default."""
+        try:
+            clip = self.chat_scroll.contentView().bounds()
+            reading_offset = float(clip.origin.y)
+            previous_last_set = float(getattr(self, "_scroll_last_set", reading_offset))
+        except Exception:
+            reading_offset = previous_last_set = 0.0
+        self._resize_reading_offset = reading_offset
+        self._resize_previous_last_set = previous_last_set
+        self._resize_follow_tail = chat_bubble.resize_follows_tail(
+            reading_offset, previous_last_set,
+            getattr(self, "_chat_follow_tail", False))
+        self._scroll_spring = None             # direct manipulation, not a second animation
         self._cloud_resizing = True
         self._wake_tick()
         self._resize_handle = handle or cloud_controls.grip_corner(self.chat_side)
@@ -2020,7 +2034,17 @@ class PetController(NSObject):
         size. It counts as a click on the glass instead."""
         if not self._cloud_resizing:
             return
+        follow_tail = getattr(self, "_resize_follow_tail", True)
+        previous_last_set = getattr(self, "_resize_previous_last_set", self._scroll_last_set)
         self._cloud_resizing = False
+        if not follow_tail:
+            # Preserve the manual-scroll marker: making last_set equal to the
+            # restored offset here would re-engage tail-follow on the next tick.
+            self._scroll_last_set = previous_last_set
+        self._resize_follow_tail = None
+        self._resize_reading_offset = None
+        self._resize_previous_last_set = None
+        self.chat_window.invalidateCursorRectsForView_(self.chat_view)
         size = self.chat_window.frame().size
         moved = (abs(float(size.width) - self._resize_from[0]) >= 0.5
                  or abs(float(size.height) - self._resize_from[1]) >= 0.5)
@@ -2932,6 +2956,24 @@ class PetController(NSObject):
         try:
             current = float(self.chat_scroll.contentView().bounds().origin.y)
         except Exception:
+            return
+        if self._cloud_resizing:
+            # AppKit relays out the clip and document while the width changes;
+            # its automatic bounds adjustment is not a manual scroll. Restore
+            # the intent captured on mouse-down against the NEW document height.
+            try:
+                doc_h = float(self.chat_doc.frame().size.height)
+                vis_h = float(self.chat_scroll.contentView().bounds().size.height)
+            except Exception:
+                return
+            wanted = chat_bubble.resize_scroll_offset(
+                getattr(self, "_resize_reading_offset", current),
+                getattr(self, "_resize_follow_tail", True), doc_h, vis_h)
+            self._scroll_spring = None
+            if abs(wanted - current) >= 0.25:
+                self.chat_doc.scrollPoint_(NSMakePoint(0.0, wanted))
+            self._scroll_last_set = wanted
+            self._update_scroll_fade()
             return
         desired = self._desired_scroll_offset()
         if (self._is_live_scrolling() and abs(current - desired) <= 8.0

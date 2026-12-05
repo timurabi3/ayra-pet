@@ -474,6 +474,28 @@ def scroll_anchor_offset(current, last_set, desired, tolerance=1.0):
     return float(desired)
 
 
+def resize_follows_tail(current, last_set, follow_tail, tolerance=1.5):
+    """Whether a resize began in automatic tail-following mode.
+
+    AppKit may move the clip bounds while a text view is relaid out. Capture this
+    decision BEFORE the resize so that motion is never mistaken for a reader
+    scrolling to an earlier part of the conversation.
+    """
+    return bool(follow_tail and abs(float(current) - float(last_set)) <= float(tolerance))
+
+
+def resize_scroll_offset(reading_offset, follow_tail, doc_height, visible_height):
+    """The scroll position to restore after a resize, clamped to the new text.
+
+    Tail-followers stay on the newest row as wrapping changes the document
+    height. A reader who deliberately scrolled earlier keeps that offset.
+    """
+    tail = max(0.0, float(doc_height) - float(visible_height))
+    if follow_tail:
+        return tail
+    return max(0.0, min(float(reading_offset), tail))
+
+
 def exchange_anchor(top, doc_height, visible_height):
     """The scroll offset that puts the newest exchange's first line at the top.
 
@@ -1228,6 +1250,19 @@ class PasteFieldEditor(NSTextView):
         if ctrl is not None and ctrl.paste_attachments_if_any():
             return
         objc.super(PasteFieldEditor, self).paste_(sender)
+
+    def doCommandBySelector_(self, selector):
+        """Give the chat's own controller first refusal of editing commands.
+
+        A field editor's direct delegate is its NSTextField. Routing here as well
+        as through NSControlTextEditingDelegate keeps real key events on the same
+        path as AppKit's control callback, including Esc and prompt-history arrows.
+        """
+        ctrl = getattr(self, "chat_controller", None)
+        if (ctrl is not None and ctrl.control_textView_doCommandBySelector_(
+                ctrl.chat_field, self, selector)):
+            return
+        objc.super(PasteFieldEditor, self).doCommandBySelector_(selector)
 
     def menuForEvent_(self, event):
         menu = objc.super(PasteFieldEditor, self).menuForEvent_(event)

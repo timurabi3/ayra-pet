@@ -23,7 +23,7 @@ from pathlib import Path
 
 import providers
 
-APP_VERSION = "1.1.5"
+APP_VERSION = "1.1.6"
 DEFAULT_REPO = "timurabi3/ayra-pet"
 BUNDLE_ID = "xyz.ayrapet.app"
 APP_BUNDLE_NAME = "Ayra Pet.app"

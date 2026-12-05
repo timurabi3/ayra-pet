@@ -14,7 +14,7 @@
 <br />
 
 <a href="https://github.com/timurabi3/ayra-pet/releases/latest/download/AyraPet-macOS.dmg">
-  <img src="docs/media/btn-download.svg" alt="Download Ayra Pet for macOS (v1.1.5 Universal DMG)" height="58" />
+  <img src="docs/media/btn-download.svg" alt="Download Ayra Pet for macOS (v1.1.6 Universal DMG)" height="58" />
 </a>
 &nbsp;&nbsp;
 <a href="https://ayrapet.xyz/">
@@ -171,7 +171,7 @@ Accessibility supplies <strong>roles and geometry only</strong>: no readable tex
 <summary><strong>Verify SHA-256 Checksum &amp; All 9 × 7 State Sheets</strong></summary>
 
 ```text
-SHA-256 (AyraPet-v1.1.5-macOS.dmg / AyraPet-macOS.dmg)
+SHA-256 (AyraPet-v1.1.6-macOS.dmg / AyraPet-macOS.dmg)
 c00ae3f8339f72a39f7f758f4b292b84b355224b422208a3410ad370c74bcea7
 ```
 
@@ -191,7 +191,7 @@ chmod +x packaging/build_dmg.sh
 ./packaging/build_dmg.sh
 ```
 
-Outputs `dist/Ayra Pet.app`, `dist/AyraPet-v1.1.5-macOS.dmg`, and `dist/AyraPet-macOS.dmg`.
+Outputs `dist/Ayra Pet.app`, `dist/AyraPet-v1.1.6-macOS.dmg`, and `dist/AyraPet-macOS.dmg`.
 
 </details>
 

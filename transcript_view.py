@@ -5,13 +5,14 @@ from AppKit import (
     NSBackgroundColorAttributeName, NSColor, NSFont, NSFontAttributeName,
     NSFontWeightRegular, NSForegroundColorAttributeName, NSImage,
     NSLayoutManager, NSLeftTextAlignment, NSLineBreakByWordWrapping,
-    NSLinkAttributeName, NSMakeSize, NSMutableParagraphStyle,
+    NSLinkAttributeName, NSMakeRect, NSMakeSize, NSMutableParagraphStyle,
     NSParagraphStyleAttributeName, NSTextAttachment, NSTextContainer,
     NSTextStorage, NSTextTab, NSTextView, NSCursor,
 )
 from Foundation import NSMakeRange, NSMutableAttributedString, NSAttributedString
 
 import attachments
+import cloud_controls
 import transcript as tx
 from skins import (
     HELLO_KITTY_MIC_OFF_RGB, PHOSPHOR, chat_text_rgb_override, is_hellokitty_skin,
@@ -336,8 +337,15 @@ class TranscriptView(NSTextView):
         objc.super(TranscriptView, self).keyDown_(event)
 
     def resetCursorRects(self):
-        # An I-beam over text is the only honest signal that it can be selected.
-        self.addCursorRect_cursor_(self.bounds(), NSCursor.IBeamCursor())
+        # Leave the side strips to ChatBubbleView's native resize cursors. The
+        # text view covers those strips, so a full-bounds I-beam hid the feature
+        # even though KeyablePanel could receive the drag.
+        bounds = self.bounds()
+        inset = cloud_controls.EDGE_PT + cloud_controls.EDGE_OUTSET
+        text_rect = NSMakeRect(bounds.origin.x + inset, bounds.origin.y,
+                               max(0.0, bounds.size.width - 2.0 * inset),
+                               bounds.size.height)
+        self.addCursorRect_cursor_(text_rect, NSCursor.IBeamCursor())
 
     def menuForEvent_(self, event):
         menu = objc.super(TranscriptView, self).menuForEvent_(event)

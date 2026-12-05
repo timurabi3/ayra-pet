@@ -7,8 +7,8 @@ model picker, attachments, workspace selector, permissions, and Agent/Normal tog
 
 GRIP_PT = 18.0            # the grip's square, in the corner away from the pet
 GRIP_INSET = 2.0
-EDGE_PT = 5.0             # the strip inside each free edge that resizes (2026-11-23)
-EDGE_OUTSET = 1.0         # ...reaching past the body's half-point inset to the window rim
+EDGE_PT = 10.0            # forgiving edge-drag target; the text cursor leaves it uncovered
+EDGE_OUTSET = 2.0         # ...reaching past the body's half-point inset to the window rim
 TOOLBAR_H = 22.0          # the controls row, at the top of a big cloud's body
 BIG_W = 380.0             # extended cloud threshold to show the controls row
 BIG_H = 140.0
