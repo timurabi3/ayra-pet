@@ -172,7 +172,7 @@ Accessibility supplies <strong>roles and geometry only</strong>: no readable tex
 
 ```text
 SHA-256 (AyraPet-v1.1.6-macOS.dmg / AyraPet-macOS.dmg)
-c00ae3f8339f72a39f7f758f4b292b84b355224b422208a3410ad370c74bcea7
+f5f31996f45b74e9a602f72ff5ea7affabc57a0d2768563f457147fa41753289
 ```
 
 ![Hello Kitty scoped Liquid Glass chat bubble](docs/hellokitty-bubble.png)
