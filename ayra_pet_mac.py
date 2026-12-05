@@ -27,6 +27,7 @@ from AppKit import (
     NSEvent, NSEventMaskKeyDown, NSEventModifierFlagCommand,
     NSEventModifierFlagControl, NSEventModifierFlagOption, NSEventModifierFlagShift,
     NSEventTypeLeftMouseDown, NSEventTypeLeftMouseDragged, NSEventTypeLeftMouseUp,
+    NSEventTypeScrollWheel, NSPointInRect,
     NSFont, NSFontWeightRegular, NSForegroundColorAttributeName,
     NSFontAttributeName, NSImage, NSLineBreakByTruncatingTail, NSMakeRect,
     NSMakeSize, NSMenu, NSMenuItem, NSModalResponseOK, NSMutableParagraphStyle, NSOpenPanel, NSPanel,
@@ -674,6 +675,11 @@ class KeyablePanel(NSPanel):
         ctrl = getattr(self, "dragController", None)
         if ctrl is not None:
             kind = event.type()
+            if kind == NSEventTypeScrollWheel:
+                point = ctrl.chat_view.convertPoint_fromView_(
+                    event.locationInWindow(), None)
+                if NSPointInRect(point, ctrl.chat_scroll.frame()):
+                    ctrl._note_transcript_scroll()
             if kind == NSEventTypeLeftMouseDown:
                 handle = ctrl.chat_view.resize_handle_for_event(event)
                 if handle is not None:
@@ -813,6 +819,7 @@ class PetController(NSObject):
         self._chat_tween = None
         self._growth = None
         self._scroll_last_set = 0.0
+        self._scroll_manual = False        # only real scroll gestures suspend tail-follow
         self._chat_follow_tail = False     # a freshly opened idle cloud starts at the newest row
         self._scroll_spring = None
         self._live_scroll_until = 0.0
@@ -1994,7 +2001,8 @@ class PetController(NSObject):
         self._layout_chat_field()
         self.place_chat()
         self._anchor_transcript()
-        self.chat_window.invalidateCursorRectsForView_(self.chat_view)
+        if not self._cloud_resizing:
+            self.chat_window.invalidateCursorRectsForView_(self.chat_view)
         self.chat_view.setNeedsDisplay_(True)
         self.chat_doc.setNeedsDisplay_(True)
 
@@ -2013,7 +2021,8 @@ class PetController(NSObject):
         self._resize_previous_last_set = previous_last_set
         self._resize_follow_tail = chat_bubble.resize_follows_tail(
             reading_offset, previous_last_set,
-            getattr(self, "_chat_follow_tail", False))
+            getattr(self, "_chat_follow_tail", False),
+            manually_scrolled=getattr(self, "_scroll_manual", False))
         self._scroll_spring = None             # direct manipulation, not a second animation
         self._cloud_resizing = True
         self._wake_tick()
@@ -2497,6 +2506,7 @@ class PetController(NSObject):
         self._chat_close_at = None
         self.chat_open = True
         self._chat_follow_tail = True
+        self._scroll_manual = False
         self._wake_tick()
         try:
             self._scroll_last_set = float(self.chat_scroll.contentView().bounds().origin.y)
@@ -2974,6 +2984,12 @@ class PetController(NSObject):
         return 0.0
 
     @objc.python_method
+    def _note_transcript_scroll(self):
+        """A real scroll gesture over the transcript owns the reading position."""
+        self._scroll_manual = True
+        self._scroll_spring = None
+
+    @objc.python_method
     def _tick_chat_scroll(self, now):
         """Advance the live transcript scroll spring at 60+ fps."""
         spring = getattr(self, "_scroll_spring", None)
@@ -2990,8 +3006,8 @@ class PetController(NSObject):
         except Exception:
             self._scroll_spring = None
             return
-        if abs(current - self._scroll_last_set) > 1.5:
-            # The user scrolled manually mid-glide — release auto-follow cleanly.
+        if getattr(self, "_scroll_manual", False):
+            # A real scroll gesture owns the position; AppKit layout drift does not.
             self._scroll_spring = None
             self._update_scroll_fade()
             return
@@ -3029,16 +3045,17 @@ class PetController(NSObject):
             self._update_scroll_fade()
             return
         desired = self._desired_scroll_offset()
-        if (self._is_live_scrolling() and abs(current - desired) <= 8.0
-                and abs(current - self._scroll_last_set) > 1.0):
-            # Reader scrolled back down to the live tail: re-engage follow.
-            self._scroll_last_set = current
-        wanted = chat_bubble.scroll_anchor_offset(current, self._scroll_last_set, desired)
-        if abs(wanted - desired) > 0.5:
-            # Manual scroll wins; stop any in-flight spring.
-            self._scroll_spring = None
-            self._update_scroll_fade()
-            return
+        if getattr(self, "_scroll_manual", False):
+            if abs(current - desired) <= 8.0:
+                # The reader returned to the live tail: resume following it.
+                self._scroll_manual = False
+                self._scroll_last_set = current
+            else:
+                # Only a real scroll gesture suspends automatic anchoring.
+                self._scroll_spring = None
+                self._update_scroll_fade()
+                return
+        wanted = desired
         if abs(wanted - current) < 0.5:
             if self._scroll_spring is not None:
                 self._scroll_spring.retarget(wanted)
@@ -3221,6 +3238,7 @@ class PetController(NSObject):
         self._chat_tween = None
         self._chat_tween_mode = None
         self._live_scroll_until = time.time() + 3.5
+        self._scroll_manual = False
         try:
             self._scroll_last_set = float(self.chat_scroll.contentView().bounds().origin.y)
         except Exception:
@@ -3381,6 +3399,7 @@ class PetController(NSObject):
         event["owner"] = "voice"
         self.chat_settled = False               # a new exchange reopens the fold
         self._live_scroll_until = time.time() + 3.5
+        self._scroll_manual = False
         try:
             self._scroll_last_set = float(self.chat_scroll.contentView().bounds().origin.y)
         except Exception:

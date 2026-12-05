@@ -474,14 +474,20 @@ def scroll_anchor_offset(current, last_set, desired, tolerance=1.0):
     return float(desired)
 
 
-def resize_follows_tail(current, last_set, follow_tail, tolerance=1.5):
+def resize_follows_tail(current, last_set, follow_tail,
+                        manually_scrolled=None, tolerance=1.5):
     """Whether a resize began in automatic tail-following mode.
 
-    AppKit may move the clip bounds while a text view is relaid out. Capture this
-    decision BEFORE the resize so that motion is never mistaken for a reader
-    scrolling to an earlier part of the conversation.
+    Real scroll gestures, not clip coordinates, decide reader intent: AppKit may
+    move the clip bounds while a text view is relaid out. The coordinate fallback
+    keeps this helper compatible with callers that cannot observe those gestures.
     """
-    return bool(follow_tail and abs(float(current) - float(last_set)) <= float(tolerance))
+    if manually_scrolled is not None:
+        return bool(follow_tail and not manually_scrolled)
+    return bool(
+        follow_tail
+        and abs(float(current) - float(last_set)) <= float(tolerance)
+    )
 
 
 def resize_scroll_offset(reading_offset, follow_tail, doc_height, visible_height):
