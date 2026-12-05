@@ -58,7 +58,19 @@ SCHEMA = [
         ("Roam in every state",    ("motion", "roam_always"),   "bool", None, None, None),
         ("Window sampling",        ("window_sample_hz",),       "float", 0.2, 10, "%.1f Hz"),
     ]),
+    ("Active space  —  geometry only; readable text is never collected", [
+        ("Avoid text and controls", ("space_awareness", "enabled"), "bool", None, None, None),
+        ("AI-assisted layout",     ("space_awareness", "ai_enabled"), "bool", None, None, None),
+        ("Local scan interval",    ("space_awareness", "scan_interval_s"), "float", 1, 10, "%.1f s"),
+        ("AI refresh interval",    ("space_awareness", "ai_interval_s"), "float", 15, 600, "%.0f s"),
+    ]),
     ("Avoidance  —  0 means ignore; nothing here is ever a hard block", [
+        ("Visible text",            ("avoid", "visible_text"),     "float", 0, 100, "%.0f %%"),
+        ("Inputs / focused controls", ("avoid", "focused_control"), "float", 0, 100, "%.0f %%"),
+        ("Other controls",          ("avoid", "controls"),         "float", 0, 100, "%.0f %%"),
+        ("Images / media / canvas", ("avoid", "occupied_space"),   "float", 0, 100, "%.0f %%"),
+        ("AI-occupied regions",     ("avoid", "ai_regions"),       "float", 0, 100, "%.0f %%"),
+        ("Crossing occupied space", ("avoid", "path_crossing"),    "float", 0, 100, "%.0f %%"),
         ("Front window",           ("avoid", "front_window"),   "float", 0, 100, "%.0f %%"),
         ("Other windows",          ("avoid", "other_windows"),  "float", 0, 100, "%.0f %%"),
         ("Reading area / text",    ("avoid", "reading_area"),   "float", 0, 100, "%.0f %%"),
@@ -88,7 +100,11 @@ SCHEMA = [
 
 DEFAULTS = {
     "avoid": {"front_window": 85, "other_windows": 25, "reading_area": 75, "cursor": 80,
-              "bubble_clipped": 80, "menubar_notch": 70, "dock": 45, "drag_origin": 90},
+              "bubble_clipped": 80, "menubar_notch": 70, "dock": 45, "drag_origin": 90,
+              "visible_text": 100, "focused_control": 100, "controls": 65,
+              "occupied_space": 80, "ai_regions": 75, "path_crossing": 65},
+    "space_awareness": {"enabled": True, "ai_enabled": True,
+                        "scan_interval_s": 2.0, "ai_interval_s": 60.0},
     "drag": {"resume_seconds": 15, "origin_radius_pct": 15, "origin_decay_seconds": 600},
     "motion": {"frame_ms": 16, "speed_pt_s": 25, "pause_min_s": 2.0, "pause_max_s": 5.0,
                "candidates": 64, "pick_from_best": 4, "roam_always": False,

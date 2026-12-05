@@ -149,6 +149,12 @@
   </tr>
 </table>
 
+### Space-Aware Roaming
+
+Ayra avoids visible text, inputs, focused controls, buttons, images, media, and canvas regions in the active window. It scores both the pet and its caption bubble, prefers clear routes, and evacuates when new content appears underneath it. The optional AI-assisted layout pass uses the provider and model selected in Ayra Pet's own Model settings; local avoidance keeps working if the model is unavailable.
+
+Accessibility supplies <strong>roles and geometry only</strong>: no readable text, titles, URLs, screenshots, or input values are collected or sent to the model. Adjust the feature and its avoidance weights under <strong>Settings… → Active space / Avoidance</strong>.
+
 <br />
 
 ## Install on macOS

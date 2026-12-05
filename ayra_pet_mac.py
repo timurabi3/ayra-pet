@@ -61,6 +61,8 @@ import permissions
 import mcp_bridge
 import providers
 import settings_ui
+from space_awareness import (
+    AVOID_DEFAULTS as SPACE_AVOID_DEFAULTS, SpaceAwareness, intrusion as _intrusion)
 import task_runner
 import tasks
 import tools
@@ -155,8 +157,9 @@ class Config:
         return node
 
     def pct(self, name):
-        """An avoidance weight as a 0..1 multiplier. Missing or 0 = ignored."""
-        return max(0.0, float(self.get("avoid", name, default=0) or 0)) / 100.0
+        """An avoidance weight as 0..1; new sources have upgrade-safe defaults."""
+        default = SPACE_AVOID_DEFAULTS.get(name, 0)
+        return max(0.0, float(self.get("avoid", name, default=default) or 0)) / 100.0
 
 
 class WindowSampler:
@@ -169,6 +172,7 @@ class WindowSampler:
     def __init__(self):
         self.front = None
         self.others = []
+        self.regions = []             # content-free occupied-space rectangles
 
     def sample(self, screen_h, own_pids=()):
         opts = (Quartz.kCGWindowListOptionOnScreenOnly
@@ -312,6 +316,16 @@ class Roamer:
         if w and visible[1] > 0:
             total += w * _overlap_fraction(rect, (screen[0], screen[1], screen[2], visible[1]))
 
+        # Actual AX text/input/control rectangles plus optional model additions.
+        # Normalize by the smaller rectangle so hiding one whole text line is
+        # expensive even when the active window itself is very large.
+        for region in getattr(self.sampler, "regions", ()):
+            weight = self._region_weight(region)
+            if weight:
+                total += weight * region.strength * _intrusion(rect, region.rect)
+                total += (0.65 * weight * region.strength
+                          * _intrusion(bubble_rect, region.rect))
+
         w = self.cfg.pct("drag_origin")
         if w and self.drag_origin:
             ox, oy, when = self.drag_origin
@@ -327,22 +341,66 @@ class Roamer:
                     total += w * (1.0 - dist / radius) * (1.0 - age / decay_s)
         return total
 
+    def _region_weight(self, region):
+        if region.source == "ai":
+            return self.cfg.pct("ai_regions")
+        key = {"text": "visible_text", "focused": "focused_control",
+               "occupied": "occupied_space"}.get(region.kind, "controls")
+        return self.cfg.pct(key)
+
+    def path_cost(self, x, y):
+        """Penalise crossing occupied content while travelling to a safe target."""
+        weight = self.cfg.pct("path_crossing")
+        regions = getattr(self.sampler, "regions", ())
+        if not weight or not regions:
+            return 0.0
+        size = self.pet_size
+        start_x, start_y = self.x + size / 2, self.y + size / 2
+        end_x, end_y = x + size / 2, y + size / 2
+        if math.hypot(end_x - start_x, end_y - start_y) < 1:
+            return 0.0
+        samples = []
+        for index in range(1, 8):             # exclude an already-occupied start
+            fraction = index / 7.0
+            cx = start_x + (end_x - start_x) * fraction
+            cy = start_y + (end_y - start_y) * fraction
+            moving_rect = (cx - size / 2, cy - size / 2, size, size)
+            samples.append(sum(
+                self._region_weight(region) * region.strength
+                * _intrusion(moving_rect, region.rect) for region in regions))
+        return weight * sum(samples) / len(samples)
+
     def pick_target(self, screen, visible):
         """Sample candidates, score them, pick randomly among the cheapest.
 
         Stochastic on purpose: always taking the global minimum would park the
         pet in one mathematically perfect spot and it would stop feeling alive.
+        Deterministic edge/corner candidates ensure a usable refuge is considered
+        even when a large active window makes random interior samples expensive.
         """
         size = self.pet_size
         n = int(self.cfg.get("motion", "candidates", default=64))
         keep = max(1, int(self.cfg.get("motion", "pick_from_best", default=4)))
         max_x = max(1.0, screen[0] + screen[2] - size)
         max_y = max(1.0, screen[1] + screen[3] - size)
-        scored = []
+        candidates = []
         for _ in range(max(1, n)):
-            cx = random.uniform(screen[0], max_x)
-            cy = random.uniform(screen[1], max_y)
-            scored.append((self.cost(cx, cy, screen, visible), cx, cy))
+            candidates.append((random.uniform(screen[0], max_x),
+                               random.uniform(screen[1], max_y)))
+        vx, vy, vw, vh = visible
+        if vw >= size + 24 and vh >= size + 24:
+            left, right = vx + 12, vx + vw - size - 12
+            bottom, top = vy + 12, vy + vh - size - 12
+            middle_x, middle_y = vx + (vw - size) / 2, vy + (vh - size) / 2
+            candidates.extend([
+                (left, bottom), (left, top), (right, bottom), (right, top),
+                (left, middle_y), (right, middle_y),
+                (middle_x, bottom), (middle_x, top),
+            ])
+        path_weight = self.cfg.pct("path_crossing")
+        scored = [(self.cost(cx, cy, screen, visible)
+                   + (self.path_cost(cx, cy) if path_weight else 0.0), cx, cy)
+                  for cx, cy in candidates]
         scored.sort(key=lambda item: item[0])
         _, tx, ty = random.choice(scored[:keep])
         self.target = (tx, ty)
@@ -370,6 +428,7 @@ class Roamer:
                 target_cost = self.cost(self.target[0], self.target[1], screen, visible)
                 if target_cost >= 0.50 or math.hypot(self.target[0] - self.x, self.target[1] - self.y) < 20:
                     self.pick_target(screen, visible)
+                self.pause = 0.0       # evacuation is not a new rest stop
 
         if self.pause > 0:
             self.pause -= dt
@@ -659,6 +718,8 @@ class PetController(NSObject):
             return None
         self.cfg = cfg
         self.sampler = WindowSampler()
+        self.space = SpaceAwareness(
+            cfg, log=lambda message: print(f"[ayra-pet] {message}", flush=True))
         self.roamer = Roamer(cfg, self.sampler)
         self.state = "idle"
         self._base_state = "idle"
@@ -1199,6 +1260,8 @@ class PetController(NSObject):
         if not self.snoozed_until and not self.chat_open and self.cfg.get("motion", "roam_enabled", default=True):
             screen, _ = self.geometry()
             self.sampler.sample(screen[3], own_pids=(os.getpid(),))
+            self.space.tick(screen[3])
+            self.sampler.regions = list(self.space.regions)
         self._maybe_auto_check_updates()
 
     @objc.python_method
