@@ -25,6 +25,7 @@ from AppKit import (
     NSAppearance, NSApplication, NSApplicationActivationPolicyAccessory,
     NSBackingStoreBuffered, NSBezierPath, NSColor, NSCompositingOperationSourceOver,
     NSEvent, NSEventMaskKeyDown, NSEventModifierFlagCommand,
+    NSEventModifierFlagControl, NSEventModifierFlagOption, NSEventModifierFlagShift,
     NSEventTypeLeftMouseDown, NSEventTypeLeftMouseDragged, NSEventTypeLeftMouseUp,
     NSFont, NSFontWeightRegular, NSForegroundColorAttributeName,
     NSFontAttributeName, NSImage, NSLineBreakByTruncatingTail, NSMakeRect,
@@ -67,6 +68,7 @@ import task_runner
 import tasks
 import tools
 import thought_strip
+from prompt_history import PromptHistory
 import transcript as tx
 import transcript_view
 import desktop_actions
@@ -823,6 +825,8 @@ class PetController(NSObject):
         self._tardis_pet_fx = None
         self._conversation_turn_open = False
         self._conversation_saved_at = 0.0
+        self.prompt_history = PromptHistory()
+        self._setting_prompt_history = False
         self._restore_conversation()
         self.agent_mode = permissions.normalise_mode(
             cfg.get("agent", "mode", default=permissions.DEFAULT_MODE))
@@ -914,6 +918,7 @@ class PetController(NSObject):
         self.chat_field.setTextColor_(text_colour)
         self._chat_placeholder_text = chat_bubble.CHAT_PLACEHOLDER
         self._set_chat_placeholder(chat_bubble.CHAT_PLACEHOLDER)
+        self.chat_field.setToolTip_("↑ previous prompt · ↓ newer prompt or draft")
         self.chat_field.setTarget_(self)
         self.chat_field.setAction_(b"sendChat:")
         self.chat_field.setDelegate_(self)
@@ -1424,6 +1429,13 @@ class PetController(NSObject):
         return strip.target_height() if strip is not None else 0.0
 
     def controlTextDidChange_(self, notification):
+        """Keep the cloud sized to the prompt and make a manual edit the draft."""
+        if not self._setting_prompt_history:
+            self.prompt_history.edited(str(self.chat_field.stringValue()))
+        self._prompt_text_did_change()
+
+    @objc.python_method
+    def _prompt_text_did_change(self):
         """The prompt wrapped onto another line (or lost one): the cloud follows,
         animated — same motion the streamed reply uses."""
         if self.chat_open:
@@ -2532,13 +2544,53 @@ class PetController(NSObject):
         else:
             self.open_chat()
 
-    # Esc while the chat field is focused: the field editor forwards it here.
-    # The local key monitor normally takes Esc first; this keeps the same rule
-    # on the path where it does not.
+    # Esc and prompt-history arrows arrive here from the chat field editor.
+    # Everything else remains AppKit's own text navigation.
     def control_textView_doCommandBySelector_(self, control, text_view, selector):
-        if selector == b"cancelOperation:":
+        selector = selector.decode() if isinstance(selector, bytes) else str(selector)
+        if selector == "cancelOperation:":
             return self.handle_escape()
-        return False
+        if selector not in ("moveUp:", "moveDown:") or not self._plain_arrow_key():
+            return False
+        navigating = self.prompt_history.navigating
+        current = str(self.chat_field.stringValue())
+        if selector == "moveUp:":
+            # Up in a freely edited multiline prompt still moves the caret.
+            if "\n" in current and not navigating:
+                return False
+            return self._recall_prompt(text_view, self.prompt_history.previous(current))
+        if not navigating:
+            return False
+        return self._recall_prompt(text_view, self.prompt_history.next())
+
+    @objc.python_method
+    def _plain_arrow_key(self):
+        """Shift/Option/Command/Ctrl arrows keep their standard macOS meaning."""
+        event = NSApplication.sharedApplication().currentEvent()
+        if event is None:
+            return True
+        modified = (NSEventModifierFlagShift | NSEventModifierFlagOption
+                    | NSEventModifierFlagCommand | NSEventModifierFlagControl)
+        return not (event.modifierFlags() & modified)
+
+    @objc.python_method
+    def _recall_prompt(self, text_view, text):
+        if text is None:
+            return False
+        self._setting_prompt_history = True
+        try:
+            self.chat_field.setStringValue_(text)
+            if text_view is not None:
+                text_view.setString_(text)
+                # NSString uses UTF-16: Python's len() splits an emoji's surrogate pair.
+                end = text_view.string().length()
+                text_view.setSelectedRange_((end, 0))
+                text_view.scrollRangeToVisible_((end, 0))
+        finally:
+            self._setting_prompt_history = False
+        # setStringValue_ does not reliably emit the delegate notification.
+        self._prompt_text_did_change()
+        return True
 
     @objc.python_method
     def handle_escape(self):
@@ -2807,6 +2859,7 @@ class PetController(NSObject):
         """The last run's conversation, back in the cloud and in the model's view
         (2026-10-14). What a restart interrupted is closed first."""
         events = conversation_store.settle(conversation_store.load())
+        self.prompt_history = PromptHistory.from_events(events)
         if events:
             self.transcript.restore(events)
             self.finish_chat_turn()           # fold it the way a finished turn folds
@@ -3153,10 +3206,15 @@ class PetController(NSObject):
         if self._agent_thread is not None and self._agent_thread.is_alive():
             return
         self._turn_typed = self._turn_source != "voice"
+        if self._turn_typed:
+            self.prompt_history.record(text)
+        else:
+            self.prompt_history.reset()
         self.pending_attachments = []
         self.pending_thumbs = {}
         self.chat_field.setStringValue_("")
-        self.transcript.add_user(text, attachments=pending)
+        user_event = self.transcript.add_user(text, attachments=pending)
+        user_event["source"] = self._turn_source
         self._exchange_focus = True
         self.chat_settled = False
         self.chat_shows_settled = False
@@ -3781,6 +3839,7 @@ class PetController(NSObject):
         if self._agent_thread is not None and self._agent_thread.is_alive():
             return
         self.transcript.clear()
+        self.prompt_history.clear()
         self.expanded_rows = set()
         self.chat_settled = False
         self.chat_shows_settled = False
