@@ -319,12 +319,7 @@ class Roamer:
         # Actual AX text/input/control rectangles plus optional model additions.
         # Normalize by the smaller rectangle so hiding one whole text line is
         # expensive even when the active window itself is very large.
-        for region in getattr(self.sampler, "regions", ()):
-            weight = self._region_weight(region)
-            if weight:
-                total += weight * region.strength * _intrusion(rect, region.rect)
-                total += (0.65 * weight * region.strength
-                          * _intrusion(bubble_rect, region.rect))
+        total += self.occupied_cost(x, y)
 
         w = self.cfg.pct("drag_origin")
         if w and self.drag_origin:
@@ -339,6 +334,23 @@ class Roamer:
                 dist = math.hypot(x + size / 2 - ox, y + size / 2 - oy)
                 if radius > 0 and dist < radius:
                     total += w * (1.0 - dist / radius) * (1.0 - age / decay_s)
+        return total
+
+    def occupied_cost(self, x, y):
+        """Content intrusion for the pet and its projected caption bubble."""
+        size = self.pet_size
+        rect = (x, y, size, size)
+        bw, bh, gap = self.bubble_box()
+        bubble_rect = (x + size / 2.0 - bw / 2.0, y + size + gap, bw, bh)
+        total = 0.0
+        # Normalize by the smaller rectangle: hiding one whole text line must
+        # not look cheap merely because the active window itself is huge.
+        for region in getattr(self.sampler, "regions", ()):
+            weight = self._region_weight(region)
+            if weight:
+                total += weight * region.strength * (
+                    _intrusion(rect, region.rect)
+                    + 0.65 * _intrusion(bubble_rect, region.rect))
         return total
 
     def _region_weight(self, region):
@@ -397,6 +409,13 @@ class Roamer:
                 (left, middle_y), (right, middle_y),
                 (middle_x, bottom), (middle_x, top),
             ])
+        # A clear destination is never traded against a shorter route or weaker
+        # legacy window preference. If everything is occupied, all candidates
+        # remain available and the ordinary cost field picks the least bad one.
+        clear = [(cx, cy) for cx, cy in candidates
+                 if self.occupied_cost(cx, cy) < 0.05]
+        if clear:
+            candidates = clear
         path_weight = self.cfg.pct("path_crossing")
         scored = [(self.cost(cx, cy, screen, visible)
                    + (self.path_cost(cx, cy) if path_weight else 0.0), cx, cy)

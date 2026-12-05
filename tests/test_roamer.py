@@ -213,3 +213,18 @@ def test_media_crossing_uses_the_occupied_space_weight():
     ]
     roamer.x, roamer.y = 200, 380
     assert roamer.path_cost(500, 380) > 0.0
+
+
+def test_clear_destination_outranks_lower_legacy_cost(monkeypatch):
+    from space_awareness import Region
+    roamer = _occupied_roamer({"visible_text": 100, "path_crossing": 100})
+    roamer.sampler.regions = [
+        Region((0, 30, 1390, 900), "text", 1.0, "accessibility"),
+    ]
+    roamer.x, roamer.y = 100, 400
+    # Deliberately make every occupied spot cheaper in the legacy cost field.
+    # The deterministic right-edge refuge must still win.
+    monkeypatch.setattr(roamer, "cost", lambda x, y, screen, visible:
+                        100.0 if x >= 1390 else 0.0)
+    roamer.pick_target(SCREEN, VISIBLE)
+    assert roamer.occupied_cost(*roamer.target) < 0.05
