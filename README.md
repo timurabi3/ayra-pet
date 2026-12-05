@@ -14,7 +14,7 @@
 <br />
 
 <a href="https://github.com/timurabi3/ayra-pet/releases/latest/download/AyraPet-macOS.dmg">
-  <img src="docs/media/btn-download.svg" alt="Download Ayra Pet for macOS (v1.1.3 Universal DMG)" height="58" />
+  <img src="docs/media/btn-download.svg" alt="Download Ayra Pet for macOS (v1.1.4 Universal DMG)" height="58" />
 </a>
 &nbsp;&nbsp;
 <a href="https://ayrapet.xyz/">
@@ -153,7 +153,7 @@
 
 ## Install on macOS
 
-1. [**Download `AyraPet-macOS.dmg`**](https://github.com/timurabi3/ayra-pet/releases/latest/download/AyraPet-macOS.dmg) (`19.7 MB` Universal binary for Intel &amp; Apple Silicon, `macOS 11+`).
+1. [**Download `AyraPet-macOS.dmg`**](https://github.com/timurabi3/ayra-pet/releases/latest/download/AyraPet-macOS.dmg) (`20.6 MB` Universal binary for Intel &amp; Apple Silicon, `macOS 11+`).
 2. Open the disk image and drag **Ayra Pet.app** into **Applications**.
 3. First launch (ad-hoc signed indie release): right-click **Ayra Pet.app → Open** once, or clear quarantine in Terminal:
    ```bash
@@ -165,8 +165,8 @@
 <summary><strong>Verify SHA-256 Checksum &amp; All 9 × 7 State Sheets</strong></summary>
 
 ```text
-SHA-256 (AyraPet-v1.1.3-macOS.dmg / AyraPet-macOS.dmg)
-de1f534b6c01b96f3f791c81653be4afa79ca8c938391b41af2280669fc19694
+SHA-256 (AyraPet-v1.1.4-macOS.dmg / AyraPet-macOS.dmg)
+7e9be295ae6ac357dc08896f6f127442da9decdccb6aa325da30f5d2c7f5d35f
 ```
 
 ![Hello Kitty scoped Liquid Glass chat bubble](docs/hellokitty-bubble.png)
@@ -185,7 +185,7 @@ chmod +x packaging/build_dmg.sh
 ./packaging/build_dmg.sh
 ```
 
-Outputs `dist/Ayra Pet.app`, `dist/AyraPet-v1.1.3-macOS.dmg`, and `dist/AyraPet-macOS.dmg`.
+Outputs `dist/Ayra Pet.app`, `dist/AyraPet-v1.1.4-macOS.dmg`, and `dist/AyraPet-macOS.dmg`.
 
 </details>
 

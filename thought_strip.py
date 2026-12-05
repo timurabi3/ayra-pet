@@ -3,7 +3,8 @@
 import collections
 
 LINE_H = 13.0        # the transcript's own line height for 11 pt mono (TextKit 1)
-MAX_LINES = 4        # the window: a sentence or two at the cloud's 320 pt width
+MAX_LINES = 4        # the compact window
+MIN_WINDOW = 2 * MAX_LINES   # a tall cloud fills its body; never fewer than double
 SPARE_LINES = 3      # drawn above the window so a glide in flight never shows a gap
 FOOT = 4.0           # room under the newest line for it to rise out of
 FADE_LINES = 1.5     # how much of the top decays once older lines scroll away
@@ -25,8 +26,8 @@ Stream = collections.namedtuple("Stream", "text live row")
 
 def tidy(text):
     """One thinking block as the strip prints it: no blank lines, no trailing
-    blanks. Four lines are precious and a paragraph break would spend one on
-    nothing.
+    blanks. Every line of the window is precious and a paragraph break would
+    spend one on nothing.
 
     Stable under streaming — a longer stream tidies to an extension of what the
     shorter one tidied to — which is what lets the view append instead of
@@ -89,6 +90,20 @@ def drawn_lines(total, max_lines=MAX_LINES, spare=SPARE_LINES):
     total = max(0, int(total))
     count = min(total, lines_shown(total, max_lines) + int(spare))
     return total - count, count
+
+
+def window_lines(avail, transcript_h=0.0, min_lines=MIN_WINDOW,
+                 line_h=LINE_H, foot=FOOT):
+    """How many lines the strip may show in the `avail` pt body under the
+    divider, while the transcript above it keeps `transcript_h` pt.
+
+    A pinned or tall cloud gives the strip the room the transcript does not
+    need instead of a fixed four lines with an empty middle above them, at
+    least `min_lines`. A cloud too short for both still clamps the strip in
+    split_body."""
+    room = max(0.0, float(avail) - max(0.0, float(transcript_h)))
+    fit = int(max(0.0, room - float(foot)) // float(line_h))
+    return max(int(min_lines), fit)
 
 
 def glide_offset(added, in_flight, line_h=LINE_H, spare=SPARE_LINES):
@@ -223,6 +238,7 @@ class ThoughtStrip(_Flipped):
         self._storage.addLayoutManager_(self._layout)
         self._shown = ""
         self._total = 0
+        self._window = MIN_WINDOW     # the body decides; the layout sets it per frame
         self._baseline = LINE_H - 2.5
         self._live = False
         self._docked = False
@@ -306,11 +322,32 @@ class ThoughtStrip(_Flipped):
     def target_height(self):
         """What the layout reserves. A retiring strip reserves nothing: the cloud
         already sizes for what comes next while the strip fades where it was."""
-        return strip_height(self._total) if self.docked() else 0.0
+        return strip_height(self._total, self._window) if self.docked() else 0.0
 
     @objc.python_method
     def total_lines(self):
         return self._total
+
+    @objc.python_method
+    def window(self):
+        """How many lines the strip may show right now."""
+        return self._window
+
+    @objc.python_method
+    def set_window(self, lines):
+        """How many lines the strip may show now - the body under the divider
+        owns the answer, so the controller re-sets it on every layout frame
+        (the cloud height is a tween). Re-places the window; the text layer's
+        drawn range changes with it. A progress strip is a status line, not a
+        thought stream: it keeps the compact window whatever the body offers."""
+        if self._progress:
+            return
+        lines = max(1, int(lines))
+        if lines == self._window:
+            return
+        self._window = lines
+        self._place()
+        self._text.setNeedsDisplay_(True)
 
     # ---------- feeding ----------
     @objc.python_method
@@ -342,6 +379,8 @@ class ThoughtStrip(_Flipped):
         changed = text != self._shown or not appending
         self._shown = text
         self._progress = progress
+        if progress:                       # a status line, never a grown window
+            self._window = MAX_LINES
         before = self._total if appending else None
         self._total = self._count_lines()
         just_docked = not self._docked
@@ -450,7 +489,7 @@ class ThoughtStrip(_Flipped):
         bounds = self.bounds()
         width, height = float(bounds.size.width), float(bounds.size.height)
         column = float(self._container.containerSize().width)
-        first, count = drawn_lines(self._total)
+        first, count = drawn_lines(self._total, self._window)
         self._clip.setFrame_(NSMakeRect(GUTTER, 0.0, max(0.0, width - GUTTER), height))
         self._text.setFrame_(NSMakeRect(0.0, height - FOOT - count * LINE_H,
                                         column, count * LINE_H))
@@ -458,7 +497,7 @@ class ThoughtStrip(_Flipped):
         CATransaction.begin()
         CATransaction.setDisableActions_(True)   # the mask is ours: no implicit motion
         self._mask.setFrame_(((0.0, 0.0), (max(0.0, width - GUTTER), height)))
-        stops = fade_stops(height, self._total > MAX_LINES)
+        stops = fade_stops(height, self._total > self._window)
         self._mask.setColors_([NSColor.colorWithWhite_alpha_(0.0, alpha).CGColor()
                                for alpha, _ in stops])
         self._mask.setLocations_([location for _, location in stops])
@@ -552,7 +591,7 @@ class ThoughtStrip(_Flipped):
     @objc.python_method
     def draw_lines(self, bounds):
         """The window of lines, cut from the full layout: line `first` at y=0."""
-        first, count = drawn_lines(self._total)
+        first, count = drawn_lines(self._total, self._window)
         if count <= 0:
             return
         top = first * LINE_H

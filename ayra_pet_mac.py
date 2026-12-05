@@ -1364,6 +1364,12 @@ class PetController(NSObject):
         foot = by + bh - chat_bubble.PAD
         height = max(0.0, foot - top)
         content = self.chat_doc.content_height(bw)
+        # The strip's window follows the body: a pinned or tall cloud fills
+        # with the live thought instead of leaving an empty middle above a
+        # fixed window.
+        strip_view = getattr(self, "thought_strip", None)
+        if strip_view is not None:
+            strip_view.set_window(thought_strip.window_lines(height, content))
         # The docked thought strip shares the body with the transcript; while
         # the cloud grows toward both, the strip takes the shortfall so the
         # transcript above it is never clipped mid-motion (split_body).
@@ -1375,7 +1381,6 @@ class PetController(NSObject):
             height, thought_h = thought_strip.split_body(height, content, docked, most)
         self.chat_scroll.setFrame_(NSMakeRect(bx, top, bw, height))
         self.chat_doc.setFrameSize_(NSMakeSize(bw, max(content, height)))
-        strip_view = getattr(self, "thought_strip", None)
         if strip_view is not None:
             if strip_view.retiring():
                 # It reserves nothing any more; it fades where it was, pinned

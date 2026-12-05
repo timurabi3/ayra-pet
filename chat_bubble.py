@@ -877,6 +877,22 @@ class ChatBubbleView(NSView):
         return len(pending) if pending else 0
 
     @objc.python_method
+    def _with_toolbar(self, field_h, content, width, max_h, chips):
+        """The cloud height for `content`, sized for the controls row the
+        result will itself show: a cloud that crosses `cloud_controls.is_big`
+        draws TOOLBAR_H along its body's top, so measuring without it lands
+        exactly one shelf short and squeezes the docked thought strip by that
+        much."""
+        toolbar_h = self._toolbar_h()
+        height = max(empty_h(field_h, toolbar_h),
+                     min(chrome_h(field_h, toolbar_h) + content, max_h)) + chips
+        if toolbar_h <= 0.0 and cloud_controls.is_big(width, height):
+            drawn = cloud_controls.TOOLBAR_H
+            height = max(empty_h(field_h, drawn),
+                         min(chrome_h(field_h, drawn) + content, max_h)) + chips
+        return height
+
+    @objc.python_method
     def desired_height(self, width, max_h):
         """Full view (== window) height the cloud needs right now, nub included:
         just the input strip when empty, growing with the conversation, clamped
@@ -895,8 +911,7 @@ class ChatBubbleView(NSView):
         if not events:
             thought = self._thought_h()
             if thought:                   # only the docked thought to show
-                return max(empty_h(self._field_h(), self._toolbar_h()),
-                           min(chrome_h(self._field_h(), self._toolbar_h()) + thought, max_h)) + chips
+                return self._with_toolbar(self._field_h(), thought, width, max_h, chips)
             return empty_h(self._field_h(), self._toolbar_h()) + chips
         return self.desired_height_for(events, width, max_h)
 
@@ -911,9 +926,7 @@ class ChatBubbleView(NSView):
             return empty_h(field_h, self._toolbar_h()) + chips
         content = controller.chat_doc.content_height_for(events, width)
         content += self._thought_h()      # the docked thought strip, while there is one
-        toolbar_h = self._toolbar_h()
-        return max(empty_h(field_h, toolbar_h),
-                   min(chrome_h(field_h, toolbar_h) + content, max_h)) + chips
+        return self._with_toolbar(field_h, content, width, max_h, chips)
 
     # ---------- hover ----------
     # The settled bubble reopens on hover: the tracking area routes

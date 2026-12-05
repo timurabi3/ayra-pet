@@ -175,6 +175,7 @@ def main() -> int:
             f"## Ayra Pet {tag} — Universal macOS (Intel x86_64 & Apple Silicon arm64)",
             "",
             "- **Universal2 Binary (`arm64` + `x86_64`):** Runs natively on both Apple Silicon and Intel MacBook Pros (`macOS 11+`).",
+            "- **Larger Live Thinking Transcript:** The thought strip now fills the chat cloud's body — at least double the old four-line window, and every line that fits on a tall or pinned cloud — then returns to compact as the answer streams.",
             "- **Low Idle CPU / Older Mac Speedup:** Adaptive idle tick rate (`8 Hz`), repaint/window-move deduplication, cursor evade throttling, and lightweight pure-stdlib MCP stdio bridge.",
             "- **Full Model & Provider UI:** `AI Model & API Keys…` (`ModelWindow`) accessible via right-click menus, toolbar model menu, gear button, and `Settings…` (`⌘,`).",
             "",
