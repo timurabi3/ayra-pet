@@ -29,6 +29,7 @@ _LEAD_VERBS = frozenset({
     ("starte",), ("starten",), ("startet",),
     ("wechsel", "zu"), ("wechsle", "zu"), ("wechsele", "zu"),
     ("aç",), ("ac",), ("başlat",), ("baslat",),
+    ("otwórz",), ("otworz",), ("uruchom",), ("włącz",), ("wlacz",),
 })
 # de-DE transcribes an English "open" as "Oben"; only at a sentence start.
 _LEAD_VERBS_AT_START = frozenset({("oben",)})
@@ -90,6 +91,7 @@ _SPOKEN_NAMES = {
     "com.microsoft.VSCode": ("VS Code", "VSCode"),
 }
 _LANGUAGE_FOLDERS = {"de": ("de", "de_DE", "German"), "tr": ("tr", "tr_TR", "Turkish"),
+                     "pl": ("pl", "pl_PL", "Polish"),
                      "en": ("en", "en_US", "en_GB", "English", "Base")}
 _NAME_KEYS = ("CFBundleDisplayName", "CFBundleName")
 _STRINGS_ENTRY = re.compile(
@@ -372,7 +374,7 @@ def remainder(text, command):
 
 # ---------- names from the bundle itself ----------
 
-def bundle_names(path, languages=("de", "tr", "en")):
+def bundle_names(path, languages=("de", "tr", "pl", "en")):
     """Every name the bundle at ``path`` gives itself, localized ones included.
 
     Reads ``Info.plist``, Apple's ``InfoPlist.loctable`` (system apps) and the

@@ -14,7 +14,7 @@
 <br />
 
 <a href="https://github.com/timurabi3/ayra-pet/releases/latest/download/AyraPet-macOS.dmg">
-  <img src="docs/media/btn-download.svg" alt="Download Ayra Pet for macOS (v1.1.6 Universal DMG)" height="58" />
+  <img src="docs/media/btn-download.svg" alt="Download Ayra Pet for macOS (v1.2.0 Universal DMG)" height="58" />
 </a>
 &nbsp;&nbsp;
 <a href="https://ayrapet.xyz/">
@@ -51,7 +51,7 @@
     <td align="center" width="33%">
       <img src="docs/media/gif-glass-chat.gif" alt="Liquid Glass chat and voice mode" width="100%" /><br />
       <strong>Liquid Glass Chat &amp; Voice</strong><br />
-      <sub>Click to chat, speak in 6 languages, or run desktop tools.</sub>
+      <sub>Click to chat, speak in 28+ languages + Auto, or run desktop tools.</sub>
     </td>
   </tr>
 </table>
@@ -133,8 +133,8 @@
       Read open windows via Accessibility API, capture screenshots, click UI controls, type, launch apps, search the web, edit files, and run shell commands — protected by <code>Auto</code>, <code>Ask</code>, and <code>Read-only</code> permission gates plus a safety denylist.
     </td>
     <td width="50%" valign="top">
-      <h3>On-Device 6-Language Voice</h3>
-      Speak naturally in English, German, French, Spanish, Turkish, or Japanese using native macOS Speech &amp; <code>AVFoundation</code>. Instant partial-transcript commands like <em>“open Safari”</em> launch immediately.
+      <h3>28+ Language Voice + Auto Mode</h3>
+      Speak naturally in English, German, Turkish, Polish, French, Spanish, Japanese, and 20+ more languages — plus an <code>auto</code> mode that matches your reply language automatically using native macOS Speech &amp; <code>AVFoundation</code>. Instant partial-transcript commands like <em>“open Safari”</em> launch immediately.
     </td>
   </tr>
   <tr>
@@ -159,7 +159,7 @@ Accessibility supplies <strong>roles and geometry only</strong>: no readable tex
 
 ## Install on macOS
 
-1. [**Download `AyraPet-macOS.dmg`**](https://github.com/timurabi3/ayra-pet/releases/latest/download/AyraPet-macOS.dmg) (`20.2 MB` Universal binary for Intel &amp; Apple Silicon, `macOS 11+`).
+1. [**Download `AyraPet-macOS.dmg`**](https://github.com/timurabi3/ayra-pet/releases/latest/download/AyraPet-macOS.dmg) (`21.2 MB` Universal binary for Intel &amp; Apple Silicon, `macOS 11+`).
 2. Open the disk image and drag **Ayra Pet.app** into **Applications**.
 3. First launch (ad-hoc signed indie release): right-click **Ayra Pet.app → Open** once, or clear quarantine in Terminal:
    ```bash
@@ -171,8 +171,8 @@ Accessibility supplies <strong>roles and geometry only</strong>: no readable tex
 <summary><strong>Verify SHA-256 Checksum &amp; All 9 × 7 State Sheets</strong></summary>
 
 ```text
-SHA-256 (AyraPet-v1.1.6-macOS.dmg / AyraPet-macOS.dmg)
-f5f31996f45b74e9a602f72ff5ea7affabc57a0d2768563f457147fa41753289
+SHA-256 (AyraPet-v1.2.0-macOS.dmg / AyraPet-macOS.dmg)
+73e2cbf19d51929e9cf24d3baefa59778722902db9ae56477bcd7c1ee2ef8c64
 ```
 
 ![Hello Kitty scoped Liquid Glass chat bubble](docs/hellokitty-bubble.png)
@@ -191,7 +191,7 @@ chmod +x packaging/build_dmg.sh
 ./packaging/build_dmg.sh
 ```
 
-Outputs `dist/Ayra Pet.app`, `dist/AyraPet-v1.1.6-macOS.dmg`, and `dist/AyraPet-macOS.dmg`.
+Outputs `dist/Ayra Pet.app`, `dist/AyraPet-v1.2.0-macOS.dmg`, and `dist/AyraPet-macOS.dmg`.
 
 </details>
 

@@ -21,7 +21,53 @@ from typing import Protocol, runtime_checkable
 
 DEFAULT_LOCALE = "en-US"
 
-SUPPORTED_LOCALES = ("en-US", "de-DE", "fr-FR", "es-ES", "tr-TR", "ja-JP")
+SUPPORTED_LOCALES = (
+    "auto", "en-US", "de-DE", "tr-TR", "pl-PL", "fr-FR", "es-ES", "it-IT",
+    "pt-BR", "nl-NL", "ru-RU", "uk-UA", "ar-SA", "zh-CN", "ja-JP", "ko-KR",
+    "hi-IN", "sv-SE", "da-DK", "nb-NO", "fi-FI", "cs-CZ", "ro-RO", "hu-HU",
+    "el-GR", "he-IL", "id-ID", "vi-VN", "th-TH",
+)
+
+
+def detect_reply_locale(text, fallback="en-US"):
+    """Lightweight stdlib locale guesser for auto-mode TTS voice selection."""
+    import re
+    s = str(text or "")
+    low = s.lower()
+    if re.search(r"[\u0600-\u06ff]", s):
+        return "ar-SA"
+    if re.search(r"[\u0590-\u05ff]", s):
+        return "he-IL"
+    if re.search(r"[\u0400-\u04ff]", s):
+        return "ru-RU"
+    if re.search(r"[\u3040-\u30ff]", s):
+        return "ja-JP"
+    if re.search(r"[\uac00-\ud7af]", s):
+        return "ko-KR"
+    if re.search(r"[\u4e00-\u9fff]", s):
+        return "zh-CN"
+    if re.search(r"[\u0900-\u097f]", s):
+        return "hi-IN"
+    if re.search(r"[\u0e00-\u0e7f]", s):
+        return "th-TH"
+    if re.search(r"[ğĞıİşŞ]", s):
+        return "tr-TR"
+    if re.search(r"[ąćęłńśźżĄĆĘŁŃÓŚŹŻ]", s):
+        return "pl-PL"
+    if re.search(r"[äßÄÖÜ]", s):
+        return "de-DE"
+    words = set(re.findall(r"[a-z]+", low))
+    de_hits = len(words & {"ich", "nicht", "bitte", "und", "das", "die", "der", "ist", "ein", "eine", "danke", "licht", "lampe", "schalte", "mach", "aus", "jetzt", "heute", "morgen"})
+    tr_hits = len(words & {"bir", "ben", "sen", "evet", "hayir", "tamam", "merhaba", "selam", "icin", "lutfen", "tesekkur", "ac", "kapat"})
+    pl_hits = len(words & {"tak", "nie", "jest", "bardzo", "dziekuje", "prosze", "wlacz", "wylacz", "swiatlo", "dzisiaj", "jutro"})
+    fr_hits = len(words & {"bonjour", "merci", "oui", "non", "avec", "pour", "dans", "est", "les", "des"})
+    es_hits = len(words & {"hola", "gracias", "si", "pero", "para", "con", "esta", "una", "las", "los"})
+    en_hits = len(words & {"the", "and", "is", "are", "turn", "light", "lights", "on", "off", "yes", "sure", "okay", "done", "your", "you", "have", "that", "this", "what", "when", "with"})
+    scored = [("de-DE", de_hits), ("tr-TR", tr_hits), ("pl-PL", pl_hits), ("fr-FR", fr_hits), ("es-ES", es_hits), ("en-US", en_hits)]
+    lang, score = max(scored, key=lambda kv: kv[1])
+    if score == 0:
+        return "en-US" if normalise_locale(fallback) == "auto" else fallback
+    return lang
 
 # Vocabulary of the one native seam below, shared with its test fake.
 AUTHORIZED = "authorized"
@@ -387,11 +433,13 @@ class MacSpeechInput:
                 return
         except Exception:
             return
-        if normalise_locale(self.locale) not in {
+        norm = normalise_locale(self.locale)
+        if norm != "auto" and norm not in {
                 normalise_locale(name) for name in SUPPORTED_LOCALES}:
             return
         self._warmed_at = now
-        backends, locale, on_device = self._backends, self.locale, self._on_device
+        eff_locale = "en-US" if norm == "auto" else self.locale
+        backends, locale, on_device = self._backends, eff_locale, self._on_device
 
         def warm():
             # Off the caller's thread: a cold warm-up blocked for 187 ms and a
@@ -456,16 +504,25 @@ class MacSpeechInput:
     def _begin_native(self, session):
         backends = self._backends
         locale = normalise_locale(self.locale)
-        if locale not in {normalise_locale(name) for name in SUPPORTED_LOCALES}:
-            raise UnsupportedLocale(
-                "voice locale %r is not one of %s"
-                % (self.locale, ", ".join(SUPPORTED_LOCALES)))
-        if locale not in {normalise_locale(name) for name in backends.supported_locales()}:
-            raise UnsupportedLocale(
-                "macOS Speech has no recognizer for the voice locale %r" % (self.locale,))
+        mac_supported = {normalise_locale(name) for name in backends.supported_locales()}
+        if locale == "auto":
+            eff_locale = "en-US" if "en-us" in mac_supported else ("de-DE" if "de-de" in mac_supported else self.locale)
+            eff_norm = normalise_locale(eff_locale)
+            if eff_norm not in mac_supported:
+                raise UnsupportedLocale(
+                    "macOS Speech has no recognizer for auto fallback %r" % (eff_locale,))
+        else:
+            eff_locale = self.locale
+            if locale not in {normalise_locale(name) for name in SUPPORTED_LOCALES} and locale not in mac_supported:
+                raise UnsupportedLocale(
+                    "voice locale %r is not one of %s"
+                    % (self.locale, ", ".join(SUPPORTED_LOCALES)))
+            if locale not in mac_supported:
+                raise UnsupportedLocale(
+                    "macOS Speech has no recognizer for the voice locale %r" % (self.locale,))
         recognizer = self._recognizer
         if recognizer is None:
-            recognizer = self._recognizer = backends.make_recognizer(self.locale)
+            recognizer = self._recognizer = backends.make_recognizer(eff_locale)
         if not recognizer.isAvailable():
             raise SpeechUnavailable(
                 "the speech recognizer for %r is not available on this Mac"
@@ -704,10 +761,13 @@ class MacSpeechOutput:
         if self._pending is not None:
             self.stop()             # the newest reply interrupts the older one
         try:
-            voice = self._backends.voice_for_locale(self.locale)
+            target_locale = detect_reply_locale(text) if normalise_locale(self.locale) == "auto" else self.locale
+            voice = self._backends.voice_for_locale(target_locale)
+            if voice is None and normalise_locale(self.locale) == "auto":
+                voice = self._backends.voice_for_locale("en-US")
             if voice is None:
                 raise UnsupportedLocale(
-                    "macOS has no speech voice for %r" % (self.locale,))
+                    "macOS has no speech voice for %r" % (target_locale,))
             utterance = self._backends.make_utterance(text)
             utterance.setVoice_(voice)
             synthesizer = self._synthesizer_now()

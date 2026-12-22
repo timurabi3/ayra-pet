@@ -89,7 +89,7 @@ SCHEMA = [
         ("Voice mode",             ("voice", "enabled"),        "bool", None, None, None),
         ("Speak replies",          ("voice", "speak_replies"),  "bool", None, None, None),
         ("Open apps by voice",     ("voice", "open_apps"),      "bool", None, None, None),
-        ("Language",               ("voice", "locale"),         "choice", ["en-US", "de-DE", "fr-FR", "es-ES", "tr-TR", "ja-JP"], None, None),
+        ("Language",               ("voice", "locale"),         "choice", ["auto", "en-US", "de-DE", "tr-TR", "pl-PL", "fr-FR", "es-ES", "it-IT", "pt-BR", "nl-NL", "ru-RU", "uk-UA", "ar-SA", "zh-CN", "ja-JP", "ko-KR", "hi-IN", "sv-SE", "da-DK", "nb-NO", "fi-FI", "cs-CZ", "ro-RO", "hu-HU", "el-GR", "he-IL", "id-ID", "vi-VN", "th-TH"], None, None),
     ]),
     ("Updates", [
         ("Check automatically",  ("updates", "auto_check"),     "bool",   None, None, None),
