@@ -161,9 +161,11 @@ Accessibility supplies <strong>roles and geometry only</strong>: no readable tex
 
 ### One-line install
 
-Downloads the latest universal DMG, installs **Ayra Pet.app** into `/Applications`, clears Gatekeeper quarantine, and launches it:
-
 ```bash
+# Homebrew
+brew install --cask timurabi3/tap/ayra-pet
+
+# Or curl (no Homebrew required)
 curl -fsSL https://raw.githubusercontent.com/timurabi3/ayra-pet/main/install.sh | bash
 ```
 
