@@ -14,7 +14,7 @@
 <br />
 
 <a href="https://github.com/timurabi3/ayra-pet/releases/latest/download/AyraPet-macOS.dmg">
-  <img src="docs/media/btn-download.svg" alt="Download Ayra Pet for macOS (v1.2.0 Universal DMG)" height="58" />
+  <img src="docs/media/btn-download.svg" alt="Download Ayra Pet for macOS (v1.2.1 Universal DMG)" height="58" />
 </a>
 &nbsp;&nbsp;
 <a href="https://ayrapet.xyz/">
@@ -159,20 +159,20 @@ Accessibility supplies <strong>roles and geometry only</strong>: no readable tex
 
 ## Install on macOS
 
-1. [**Download `AyraPet-macOS.dmg`**](https://github.com/timurabi3/ayra-pet/releases/latest/download/AyraPet-macOS.dmg) (`21.2 MB` Universal binary for Intel &amp; Apple Silicon, `macOS 11+`).
+1. [**Download `AyraPet-macOS.dmg`**](https://github.com/timurabi3/ayra-pet/releases/latest/download/AyraPet-macOS.dmg) (`21.1 MB` Universal binary for Intel &amp; Apple Silicon, `macOS 11+`).
 2. Open the disk image and drag **Ayra Pet.app** into **Applications**.
 3. First launch (ad-hoc signed indie release): right-click **Ayra Pet.app → Open** once, or clear quarantine in Terminal:
    ```bash
    xattr -cr "/Applications/Ayra Pet.app"
    ```
-4. **Left-click** your pet to open the Liquid Glass chat cloud. **Right-click** the pet or anywhere inside the chat bubble — or click the model dropdown / gear icon in the toolbar — for `Pets ▸`, `Agent mode ▸`, `Voice mode`, `AI Model & API Keys…`, or `Settings…`.
+4. **Left-click** your pet to open the Liquid Glass chat cloud. **Right-click** the pet or anywhere inside the chat bubble — or click the model dropdown / gear icon in the toolbar — for `Hide pet`, `Pets ▸`, `Agent mode ▸`, `Voice mode`, `AI Model & API Keys…`, or `Settings…`.
 
 <details>
 <summary><strong>Verify SHA-256 Checksum &amp; All 9 × 7 State Sheets</strong></summary>
 
 ```text
-SHA-256 (AyraPet-v1.2.0-macOS.dmg / AyraPet-macOS.dmg)
-73e2cbf19d51929e9cf24d3baefa59778722902db9ae56477bcd7c1ee2ef8c64
+SHA-256 (AyraPet-v1.2.1-macOS.dmg / AyraPet-macOS.dmg)
+a66ecc530c3d4f83e00211a7e085dfd0f98001b113e1789b4ccad5ba804af940
 ```
 
 ![Hello Kitty scoped Liquid Glass chat bubble](docs/hellokitty-bubble.png)
@@ -191,7 +191,7 @@ chmod +x packaging/build_dmg.sh
 ./packaging/build_dmg.sh
 ```
 
-Outputs `dist/Ayra Pet.app`, `dist/AyraPet-v1.2.0-macOS.dmg`, and `dist/AyraPet-macOS.dmg`.
+Outputs `dist/Ayra Pet.app`, `dist/AyraPet-v1.2.1-macOS.dmg`, and `dist/AyraPet-macOS.dmg`.
 
 </details>
 

@@ -31,7 +31,7 @@ from AppKit import (
     NSFont, NSFontWeightRegular, NSForegroundColorAttributeName,
     NSFontAttributeName, NSImage, NSLineBreakByTruncatingTail, NSMakeRect,
     NSMakeSize, NSMenu, NSMenuItem, NSModalResponseOK, NSMutableParagraphStyle, NSOpenPanel, NSPanel,
-    NSParagraphStyleAttributeName, NSScreen, NSStatusWindowLevel,
+    NSParagraphStyleAttributeName, NSScreen, NSStatusBar, NSStatusWindowLevel,
     NSFloatingWindowLevel, NSNormalWindowLevel, NSScreenSaverWindowLevel,
     NSStringDrawingUsesLineFragmentOrigin, NSTextField, NSFocusRingTypeNone,
     NSMakePoint, NSNoBorder, NSScrollView,
@@ -43,6 +43,10 @@ from AppKit import (
     NSWindowStyleMaskBorderless, NSWindowStyleMaskNonactivatingPanel,
     NSWorkspace,
 )
+try:
+    from AppKit import NSVariableStatusItemLength
+except ImportError:
+    NSVariableStatusItemLength = -1.0
 from Foundation import (NSAttributedString, NSObject, NSRunLoop, NSRunLoopCommonModes,
                         NSTimer, NSProcessInfo, NSURL, NSUserNotification,
                         NSUserNotificationCenter, NSValue)
@@ -751,6 +755,8 @@ class PetController(NSObject):
         self.state = "idle"
         self._base_state = "idle"
         self.snoozed_until = 0.0
+        self.pet_hidden = False
+        self._status_item = None
         self.heard = ""
         self.reply = ""
         self._bubble_confirm_until = 0.0
@@ -1082,7 +1088,7 @@ class PetController(NSObject):
     @objc.python_method
     def _needs_fast_tick(self):
         """True only while a gesture, animation, turn, voice session, or active walk runs."""
-        if getattr(self, "snoozed_until", 0.0):
+        if getattr(self, "pet_hidden", False) or getattr(self, "snoozed_until", 0.0):
             return False
         if (getattr(self, "_dragging", False)
                 or getattr(self, "_cloud_dragging", False)
@@ -1153,6 +1159,8 @@ class PetController(NSObject):
 
     @objc.python_method
     def bubble_visible(self):
+        if getattr(self, "pet_hidden", False) or getattr(self, "snoozed_until", 0.0):
+            return False
         if not self.cfg.get("bubble", "enabled", default=True):
             return False
         if self.chat_open:
@@ -1229,13 +1237,17 @@ class PetController(NSObject):
         if self.snoozed_until:
             if now >= self.snoozed_until:
                 self.snoozed_until = 0.0
-                self._last_pet_origin = None
-                self._last_drawn_pet = None
-                self.pet_window.orderFrontRegardless()
-                self.place()              # re-shows the bubble only if it has content
-                print("[ayra-pet] snooze over - back on screen", flush=True)
+                self._sync_status_item()
+                if not getattr(self, "pet_hidden", False):
+                    self._last_pet_origin = None
+                    self._last_drawn_pet = None
+                    self.pet_window.orderFrontRegardless()
+                    self.place()              # re-shows the bubble only if it has content
+                    print("[ayra-pet] snooze over - back on screen", flush=True)
             else:
                 return                   # hidden while snoozed; nothing to animate
+        if getattr(self, "pet_hidden", False):
+            return
         if not self._dragging and not self.chat_open:
             if os.environ.get("AYRA_PET_SKIP") != "move":
                 screen, visible = self.geometry()
@@ -1297,7 +1309,10 @@ class PetController(NSObject):
             if self.settings is not None:
                 self.settings.refresh()
             print("[ayra-pet] behaviour reloaded", flush=True)
-        if not self.snoozed_until and not self.chat_open and self.cfg.get("motion", "roam_enabled", default=True):
+        if (not getattr(self, "pet_hidden", False)
+                and not self.snoozed_until
+                and not self.chat_open
+                and self.cfg.get("motion", "roam_enabled", default=True)):
             screen, _ = self.geometry()
             self.sampler.sample(screen[3], own_pids=(os.getpid(),))
             self.space.tick(screen[3])
@@ -2499,6 +2514,8 @@ class PetController(NSObject):
 
     @objc.python_method
     def open_chat(self, *, focus=True):
+        if getattr(self, "pet_hidden", False) or getattr(self, "snoozed_until", 0.0):
+            return
         # A settled turn reopens already folded — the fold is where it belongs
         # after being answered; hovering is what brings the process back.
         if self.chat_settled:
@@ -3746,6 +3763,10 @@ class PetController(NSObject):
         menu.addItem_(settings_item)
         self._populate_pets_menu(menu)
         self._populate_agent_menu(menu)
+        hide_item = NSMenuItem.alloc().initWithTitle_action_keyEquivalent_(
+            "Hide pet", b"hidePet:", "")
+        hide_item.setTarget_(self)
+        menu.addItem_(hide_item)
         if self._agent_thread is None or not self._agent_thread.is_alive():
             new_item = NSMenuItem.alloc().initWithTitle_action_keyEquivalent_(
                 "New conversation", b"newConversation:", "")
@@ -3779,6 +3800,11 @@ class PetController(NSObject):
             f"Snooze {SNOOZE_SECONDS // 60} min", b"snoozeNow:", "")
         snooze_item.setTarget_(self)
         menu.addItem_(snooze_item)
+
+        hide_item = NSMenuItem.alloc().initWithTitle_action_keyEquivalent_(
+            "Hide pet", b"hidePet:", "")
+        hide_item.setTarget_(self)
+        menu.addItem_(hide_item)
         menu.addItem_(NSMenuItem.separatorItem())
 
         self._populate_pets_menu(menu)
@@ -3913,17 +3939,118 @@ class PetController(NSObject):
         self.chat_view.setNeedsDisplay_(True)
         print(f"[ayra-pet] voice mode {'on' if enabled else 'off'}", flush=True)
 
+    @objc.python_method
+    def _build_status_menu(self):
+        menu = NSMenu.alloc().init()
+        show_item = NSMenuItem.alloc().initWithTitle_action_keyEquivalent_(
+            "Show pet", b"showPet:", "")
+        show_item.setTarget_(self)
+        menu.addItem_(show_item)
+        menu.addItem_(NSMenuItem.separatorItem())
+        model_item = NSMenuItem.alloc().initWithTitle_action_keyEquivalent_(
+            "AI Model & API Keys…", b"openModel:", "m")
+        model_item.setTarget_(self)
+        menu.addItem_(model_item)
+        settings_item = NSMenuItem.alloc().initWithTitle_action_keyEquivalent_(
+            "Settings…", b"openSettings:", ",")
+        settings_item.setTarget_(self)
+        menu.addItem_(settings_item)
+        menu.addItem_(NSMenuItem.separatorItem())
+        quit_item = NSMenuItem.alloc().initWithTitle_action_keyEquivalent_(
+            "Quit Ayra pet", b"quitNow:", "q")
+        quit_item.setTarget_(self)
+        menu.addItem_(quit_item)
+        return menu
+
+    @objc.python_method
+    def _sync_status_item(self):
+        should_show = bool(
+            getattr(self, "pet_hidden", False) or getattr(self, "snoozed_until", 0.0)
+        )
+        bar = getattr(self, "_status_bar_override", None)
+        if bar is None:
+            if os.environ.get("PYTEST_CURRENT_TEST"):
+                return
+            bar = NSStatusBar.systemStatusBar()
+        current = getattr(self, "_status_item", None)
+        if should_show:
+            if current is None:
+                current = bar.statusItemWithLength_(NSVariableStatusItemLength)
+                self._status_item = current
+            button = current.button() if hasattr(current, "button") else None
+            if button is not None:
+                icon = None
+                idle = self.images.get("idle") if getattr(self, "images", None) else None
+                if idle is not None and hasattr(idle, "copy"):
+                    icon = idle.copy()
+                    icon.setSize_(NSMakeSize(18.0, 18.0))
+                    if hasattr(icon, "setTemplate_"):
+                        icon.setTemplate_(False)
+                if icon is None and hasattr(NSImage, "imageWithSystemSymbolName_accessibilityDescription_"):
+                    icon = NSImage.imageWithSystemSymbolName_accessibilityDescription_(
+                        "sparkles", "Ayra Pet")
+                    if icon is not None:
+                        icon.setTemplate_(True)
+                if icon is not None:
+                    button.setImage_(icon)
+                    button.setTitle_("")
+                else:
+                    button.setTitle_("Ayra")
+                if hasattr(button, "setToolTip_"):
+                    button.setToolTip_("Ayra Pet (hidden)")
+            if hasattr(current, "setMenu_"):
+                current.setMenu_(self._build_status_menu())
+        elif current is not None:
+            bar.removeStatusItem_(current)
+            self._status_item = None
+
+    def hidePet_(self, sender):
+        voice = getattr(self, "voice", None)
+        if voice is not None and voice.active():
+            voice.stop("hidden")
+        if self.chat_open or getattr(self, "_chat_close_at", None) is not None:
+            self.close_chat(immediate=True)
+        self.pet_hidden = True
+        self.bubble_window.orderOut_(None)
+        self.pet_window.orderOut_(None)
+        self._sync_status_item()
+        if getattr(self, "_tick_timer", None) is not None:
+            self._schedule_tick_timer(idle=True)
+        print("[ayra-pet] pet hidden", flush=True)
+
+    def showPet_(self, sender):
+        self.pet_hidden = False
+        self.snoozed_until = 0.0
+        self._sync_status_item()
+        self._last_pet_origin = None
+        self._last_drawn_pet = None
+        self.pet_window.orderFrontRegardless()
+        self.place()
+        self._wake_tick()
+        print("[ayra-pet] pet shown", flush=True)
+
     def snoozeNow_(self, sender):
         voice = getattr(self, "voice", None)
         if voice is not None and voice.active():
             voice.stop("snoozed")
-        if self.chat_open:
-            self.close_chat()
+        if self.chat_open or getattr(self, "_chat_close_at", None) is not None:
+            self.close_chat(immediate=True)
         self.snoozed_until = time.time() + SNOOZE_SECONDS
         self.bubble_window.orderOut_(None)
         self.pet_window.orderOut_(None)
+        self._sync_status_item()
+        if getattr(self, "_tick_timer", None) is not None:
+            self._schedule_tick_timer(idle=True)
         print(f"[ayra-pet] snoozing {SNOOZE_SECONDS // 60} min "
               f"({snooze_remaining(time.time(), self.snoozed_until):.0f}s)", flush=True)
+
+    def applicationShouldHandleReopen_hasVisibleWindows_(self, app, has_visible):
+        if getattr(self, "pet_hidden", False) or getattr(self, "snoozed_until", 0.0):
+            self.showPet_(None)
+        else:
+            self.pet_window.orderFrontRegardless()
+            self.place()
+        return True
 
     def openSettings_(self, sender):
         if self.settings is None:
