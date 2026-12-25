@@ -159,6 +159,16 @@ Accessibility supplies <strong>roles and geometry only</strong>: no readable tex
 
 ## Install on macOS
 
+### One-line install
+
+Downloads the latest universal DMG, installs **Ayra Pet.app** into `/Applications`, clears Gatekeeper quarantine, and launches it:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/timurabi3/ayra-pet/main/install.sh | bash
+```
+
+### Or download the DMG directly
+
 1. [**Download `AyraPet-macOS.dmg`**](https://github.com/timurabi3/ayra-pet/releases/latest/download/AyraPet-macOS.dmg) (`21.1 MB` Universal binary for Intel &amp; Apple Silicon, `macOS 11+`).
 2. Open the disk image and drag **Ayra Pet.app** into **Applications**.
 3. First launch (ad-hoc signed indie release): right-click **Ayra Pet.app → Open** once, or clear quarantine in Terminal:
