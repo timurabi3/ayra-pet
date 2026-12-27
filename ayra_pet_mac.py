@@ -60,6 +60,8 @@ import agent_loop
 import agent_runner
 import attachments
 import chat_bubble
+import mac_reminders
+import pet_reminders
 import cloud_controls
 import conversation_store
 import glass
@@ -843,6 +845,8 @@ class PetController(NSObject):
         self._restore_conversation()
         self.agent_mode = permissions.normalise_mode(
             cfg.get("agent", "mode", default=permissions.DEFAULT_MODE))
+        self._answer_pending = False
+        self._size_by_hand = False
         self._agent_thread = None
         self._chat_workspace = None
         self._chat_picker = None
@@ -852,6 +856,8 @@ class PetController(NSObject):
         self._turn_typed = True
         self._approval_gates = {}
         self._approval_result = {}
+        self._reminders = pet_reminders.Reminders()
+        self._reminder_notes = []
         self._task_notes = []
         self._task_notes_lock = threading.Lock()
         self.task_runner = task_runner.TaskRunner(
@@ -906,6 +912,7 @@ class PetController(NSObject):
         self.chat_doc.controller = self
         self.chat_scroll.setDocumentView_(self.chat_doc)
         self.chat_view.addSubview_(self.chat_scroll)
+        self._waiting_dots = transcript_view.WaitingDots(self.chat_view)
         # Ayra's live thinking, docked under the transcript while a turn works
         # (2026-10-19). _layout_chat_field shares the body between the two; the
         # glide itself runs on Core Animation, not on this controller's tick.
@@ -1127,6 +1134,9 @@ class PetController(NSObject):
         if idle is None:
             idle = not self._needs_fast_tick()
         base_ms = max(8.0, float(self.cfg.get("motion", "frame_ms", default=16)))
+        # A low roaming frame rate needn't slow a brief window transition.
+        if getattr(self, "_growth", None) is not None and not idle:
+            base_ms = min(base_ms, 1000 / 60)
         frame_ms = max(base_ms, 125.0) if idle else base_ms
         if (getattr(self, "_tick_timer", None) is not None
                 and getattr(self, "_tick_frame_ms", None) == frame_ms):
@@ -1234,6 +1244,8 @@ class PetController(NSObject):
                       f"p95={p95*1000:.0f}ms max={gaps[-1]*1000:.0f}ms "
                       f"(target {float(self.cfg.get('motion', 'frame_ms', default=16)):.0f}ms)",
                       flush=True)
+        if now >= self._reminders.next_due or (self._reminder_notes and not self._agent_busy()):
+            self._deliver_reminders(now)
         if self.snoozed_until:
             if now >= self.snoozed_until:
                 self.snoozed_until = 0.0
@@ -1504,8 +1516,13 @@ class PetController(NSObject):
             _, mby, _, mbh = glass.body_rect(f.size.width, self.chat_max_h, self.chat_side)
             most = max(0.0, (mby + mbh - chat_bubble.PAD) - top)
             height, thought_h = thought_strip.split_body(height, content, docked, most)
+        waiting = self._waiting_for_answer() and height >= transcript_view.WaitingDots.HEIGHT
+        if waiting:
+            height -= transcript_view.WaitingDots.HEIGHT
+        self._waiting_dots.place(bx + transcript_view.PAD, top + min(height, content),
+                                 waiting, waiting and self._reduce_motion())
         self.chat_scroll.setFrame_(NSMakeRect(bx, top, bw, height))
-        self.chat_doc.setFrameSize_(NSMakeSize(bw, max(content, height)))
+        self.chat_doc.setFrame_(NSMakeRect(0, 0, bw, max(content, height)))
         if strip_view is not None:
             if strip_view.retiring():
                 # It reserves nothing any more; it fades where it was, pinned
@@ -2040,6 +2057,7 @@ class PetController(NSObject):
             manually_scrolled=getattr(self, "_scroll_manual", False))
         self._scroll_spring = None             # direct manipulation, not a second animation
         self._cloud_resizing = True
+        self._size_by_hand = True
         self._wake_tick()
         self._resize_handle = handle or cloud_controls.grip_corner(self.chat_side)
         self._growth = None                  # the hand owns the size now
@@ -2113,6 +2131,7 @@ class PetController(NSObject):
         """A double-click on the grip: the default width again, and the cloud
         grows with its content as before."""
         self._cloud_resizing = False
+        self._size_by_hand = False
         chat = self.cfg.data.setdefault("chat", {})
         chat.pop("height_pt", None)
         chat["width_pt"] = int(cloud_controls.DEFAULT_W)
@@ -2122,53 +2141,71 @@ class PetController(NSObject):
         self.resize_chat()
 
     @objc.python_method
-    def resize_chat(self):
-        """Fit the cloud to its conversation: collapsed to the input strip when
-        empty, growing per turn up to chat.max_height_pt.
+    def _waiting_for_answer(self):
+        return (self._answer_pending and not self._approval_gates
+                and not self._shows_process() and self._turn_typed)
 
-        Growth is animated. While a reply streams the height that is right for
-        the text is re-measured on every frame, so the motion chases the newest
-        measurement (chat_bubble.GrowthTween) instead of jumping between them;
-        the tick owns the layout while a motion is in flight. The settle/expand
-        fold keeps its own one-shot HeightTween, and Reduce Motion lands
-        everything instantly."""
-        if self._chat_tween is not None:
-            return                           # the settle/expand tick does the layout
-        f = self.chat_window.frame()
-        want = self._chat_target_height()
-        if abs(f.size.height - want) < 0.5:
-            self._growth = None              # already there; nothing to animate
+    @objc.python_method
+    def _reading_size(self):
+        """Measure only the question and its answer. The saved grip size is
+        untouched. Try a wider column only if vertical space runs out."""
+        if (not self._exchange_focus or not self._turn_typed or self._size_by_hand
+                or self._voice_session_open() or getattr(self, "_pi_progress_opened", False)
+                or self._shows_process() and self._answer_pending):
+            return None
+        events = self.chat_visible_events
+        if not events:
+            return None
+        max_w, max_h = cloud_controls.max_size(self.geometry()[1])
+        width = min(max_w, max(cloud_controls.MIN_W, self.chat_geometry()[0]))
+        widest = min(max_w, max(width, 860))
+        extra = transcript_view.WaitingDots.HEIGHT if self._waiting_for_answer() else 0
+        # The tail may move from the bottom to a side while growing. Reserve
+        # its width in either position so the last line still fits after a flip.
+        while True:
+            body = width - glass.NUB - 1
+            needed = self.chat_view.desired_height_for(events, body, max_h + 1)
+            height = math.ceil(needed + extra + 2)
+            if height <= max_h or width >= widest:
+                return width, min(max_h, max(cloud_controls.MIN_H, height))
+            width = min(widest, round(width * 1.32))
+
+    @objc.python_method
+    def resize_chat(self):
+        """Animate measured changes from the current frame, including reversals."""
+        if self._chat_tween is not None or self._cloud_resizing:
+            return
+        f = self.chat_window.frame().size
+        target = self._reading_size()
+        width, height = target if target else (f.width, self._chat_target_height())
+        if abs(f.height - height) < 0.5 and abs(f.width - width) < 0.5:
+            self._growth = None
             self._layout_chat_field()
             return
         if self._reduce_motion():
             self._growth = None
-            self._set_chat_height(want)
+            self._set_chat_size(width, height)
             return
         if self._growth is None:
-            self._growth = chat_bubble.GrowthTween(f.size.height, want)
+            self._growth = chat_bubble.SizeTween(f.width, f.height, width, height)
         else:
-            self._growth.retarget(want)      # re-aim, never restart
+            self._growth.retarget_size(width, height)
         self._layout_chat_field()
 
     @objc.python_method
     def _tick_chat_growth(self, now):
-        """One frame of the growth motion, on the main thread.
-
-        The *target* is re-measured by refresh_transcript (which calls
-        resize_chat); this only walks the window towards whatever it last was."""
-        if self._growth is None:
+        growth = self._growth
+        if growth is None:
             return
         if not self.chat_open:
             self._growth = None
             return
-        height = self._growth.step(now)
-        f = self.chat_window.frame()
-        if abs(f.size.height - height) >= 0.25:
-            self._set_chat_height(height)
-        if self._growth.finished():
-            exact = self._growth.target
+        width, height = growth.step_size(now)
+        if growth.finished():
             self._growth = None
-            self._set_chat_height(exact)     # land exactly on the measured height
+        f = self.chat_window.frame().size
+        if self._growth is None or abs(f.width - width) >= 0.25 or abs(f.height - height) >= 0.25:
+            self._set_chat_size(width, height)
 
     @objc.python_method
     def _resize_transcript(self):
@@ -2711,10 +2748,17 @@ class PetController(NSObject):
         state change. Deliberately just a flag — tick_ does the repaint."""
         self._transcript_dirty = True
 
+    @objc.python_method
+    def _shows_process(self):
+        return bool(self.cfg.get("chat", "show_process", default=False))
+
     @property
     def chat_visible_events(self):
         """Events currently shown by the transcript view."""
-        local = tx.visible_when_settled(self.transcript.events,
+        local = self.transcript.events
+        if not self._shows_process():
+            local = tx.answers(local, running=self._answer_pending)
+        local = tx.visible_when_settled(local,
                                         collapsed=self.chat_shows_settled,
                                         hovering=(self.chat_hovering
                                                   or self._voice_session_open()),
@@ -2732,6 +2776,18 @@ class PetController(NSObject):
         if not self.chat_open:
             return
         self._sync_thought_strip()
+        if (self._exchange_focus and self._turn_typed and not self._shows_process()
+                and not getattr(self, "_pi_progress_opened", False)):
+            # The answer filter already removed the process rows. A second
+            # hover fold would animate to an obsolete, clipped measurement.
+            self.chat_shows_settled = False
+            self._chat_tween = self._chat_tween_mode = None
+            self.resize_chat()
+            self.place_chat()
+            self.chat_doc.setNeedsDisplay_(True)
+            self.chat_view.setNeedsDisplay_(True)
+            self._anchor_transcript()
+            return
         if self._chat_tween is not None:
             decision = tx.settle_transition(
                 self.transcript.events,
@@ -2782,7 +2838,8 @@ class PetController(NSObject):
         if strip is None:
             return
         motion = motion and not self._reduce_motion()
-        shown = thought_strip.stream(self.transcript.events, self._turn_running())
+        shown = (thought_strip.stream(self.transcript.events, self._turn_running())
+                 if self._shows_process() else None)
         if shown is None:
             self._docked_row = None
             strip.retire(motion)
@@ -2874,6 +2931,7 @@ class PetController(NSObject):
         """The agent thread says the turn is over. If it ended in a real reply,
         mark the bubble settled — the fold itself happens on the main thread in
         refresh_transcript once it notices."""
+        self._answer_pending = False
         events = self.transcript.events
         self._live_scroll_until = time.time() + 3.5
         if tx.visible_when_settled(events, collapsed=True, hovering=False,
@@ -2992,6 +3050,9 @@ class PetController(NSObject):
         doc_h = float(self.chat_doc.frame().size.height)
         vis_h = float(self.chat_scroll.contentView().bounds().size.height)
         tail = max(0.0, doc_h - vis_h)
+        if (getattr(self, "_exchange_focus", False) and self._turn_typed
+                and not self._answer_pending and not self._shows_process()):
+            return self._newest_exchange_top()
         if self._turn_running() or time.time() < getattr(self, "_live_scroll_until", 0.0):
             return max(self._newest_exchange_top(), tail) if self._voice_session_open() else tail
         if self._voice_session_open():
@@ -3250,6 +3311,8 @@ class PetController(NSObject):
         user_event = self.transcript.add_user(text, attachments=pending)
         user_event["source"] = self._turn_source
         self._exchange_focus = True
+        self._answer_pending = True
+        self._size_by_hand = False
         self.chat_settled = False
         self.chat_shows_settled = False
         self._chat_tween = None
@@ -3260,6 +3323,9 @@ class PetController(NSObject):
             self._scroll_last_set = float(self.chat_scroll.contentView().bounds().origin.y)
         except Exception:
             self._scroll_last_set = 0.0
+        # Only the actual field submission is a command. Tool output, generated
+        # messages, scheduled prompts and attachments cannot create reminders.
+        self._reminder_request = text if not pending else ""
         self.chat_state.sent()
         self.refresh_transcript()
         self._anchor_transcript()
@@ -3270,10 +3336,17 @@ class PetController(NSObject):
 
     @objc.python_method
     def _run_agent(self):
-        self._run_local()
-        self.chat_state.replied()
-        self.finish_chat_turn()
-        self._voice_turn_finished()
+        try:
+            direct = self._reminders.handle(getattr(self, "_reminder_request", ""))
+            if direct is None:
+                self._run_local()
+            else:
+                self.transcript.append_delta("reply", direct)
+                self.transcript.finish("reply")
+        finally:
+            self.chat_state.replied()
+            self.finish_chat_turn()
+            self._voice_turn_finished()
 
     @objc.python_method
     def _run_local(self):
@@ -3288,6 +3361,34 @@ class PetController(NSObject):
     def _agent_busy(self):
         thread = self._agent_thread
         return thread is not None and thread.is_alive()
+
+    @objc.python_method
+    def _deliver_reminders(self, now):
+        """Alert on time even while busy, snoozed or hidden. Only appending
+        to the conversation has to wait for the end of a streaming turn."""
+        if now >= self._reminders.next_due:
+            try:
+                due = self._reminders.due(now)
+            except Exception as error:
+                self._reminders.next_due = now + 5
+                print(f"[ayra-pet] reminder retry ({type(error).__name__})", flush=True)
+                return
+            fallback = [item for item in due if not item.native]
+            self._reminder_notes.extend(due)
+            if fallback:
+                mac_reminders.chime()
+                for item in fallback:
+                    notify_user(item.title, item.body)
+        if not self._reminder_notes or self._agent_busy():
+            return
+        notes, self._reminder_notes = self._reminder_notes, []
+        for item in notes:
+            label = "Erinnerung" if item.german else "Reminder"
+            self.transcript.add_note(f"{label} · {item.body}")
+        self.mark_transcript_dirty()
+        self.chat_state.replied()
+        if not self.chat_open and any(not item.native for item in notes):
+            self.open_chat(focus=False)
 
     @objc.python_method
     def _queue_task_note(self, title, status, report):
@@ -4150,6 +4251,7 @@ def main():
     _lifetime_activity = NSProcessInfo.processInfo().beginActivityWithOptions_reason_(
         NSActivityUserInitiatedAllowingIdleSystemSleep, "Ayra pet animation")
     controller = PetController.alloc().initWithConfig_(cfg)
+    controller._reminders.notifications = mac_reminders.bundled_alerts()
     app.setDelegate_(controller)
     print("[ayra-pet] running - right-click the pet for the menu", flush=True)
     mcp_bridge.prewarm()

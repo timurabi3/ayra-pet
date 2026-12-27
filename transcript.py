@@ -431,6 +431,30 @@ def _fold_prompt(events, prompt_chars):
     return None
 
 
+def answers(events, *, running=False):
+    """Hide internal steps, keeping final answers, notes, errors and approvals."""
+    shown = []
+    announced, answered = running, False         # about what comes later in the exchange
+    for event in reversed(events):
+        kind = event["kind"]
+        if kind == "user":
+            announced = answered = False
+        elif kind == "reply" and not event.get("note"):
+            if announced or not str(event.get("text") or "").strip():
+                continue
+            answered = True
+        elif kind == "error":
+            announced = announced or answered
+        elif kind == "tool" and event.get("owner") != "voice":
+            announced = True
+            if event.get("status") != "awaiting":
+                continue
+        elif kind in ("thinking", "summary"):
+            continue
+        shown.append(event)
+    return shown[::-1]
+
+
 def visible_when_settled(events, *, collapsed, hovering, prompt_chars=None):
     """The events shown once a turn settles (all rows on hover, or prompt + final reply)."""
     if not events:

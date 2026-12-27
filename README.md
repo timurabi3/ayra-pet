@@ -14,7 +14,7 @@
 <br />
 
 <a href="https://github.com/timurabi3/ayra-pet/releases/latest/download/AyraPet-macOS.dmg">
-  <img src="docs/media/btn-download.svg" alt="Download Ayra Pet for macOS (v1.2.1 Universal DMG)" height="58" />
+  <img src="docs/media/btn-download.svg" alt="Download Ayra Pet for macOS (v1.3.0 Universal DMG)" height="58" />
 </a>
 &nbsp;&nbsp;
 <a href="https://ayrapet.xyz/">
@@ -149,6 +149,14 @@
   </tr>
 </table>
 
+### Chat and reminders
+
+Ayra shows a quiet waiting indicator, then fits the bubble to your question and the answer. Longer replies use short paragraphs, with paths and code set apart. The bubble shrinks again for a short exchange. For answers taller than the screen, scroll from the beginning. Turn on **Show thinking and tools** in Settings if you want to follow the steps.
+
+Try “Remind me in an hour to clean the windows” or “Erinnere mich um 18 Uhr ans Lüften”. Ayra saves these on your Mac without calling a model. Type `list reminders` to see pending reminders and `cancel reminder #1` to cancel one by number.
+
+Allow notifications and sound in macOS for alerts after quitting the installed app. Without permission, keep Ayra running for the chime and chat reminder.
+
 ### Space-Aware Roaming
 
 Ayra avoids visible text, inputs, focused controls, buttons, images, media, and canvas regions in the active window. It scores both the pet and its caption bubble, prioritizes clear destinations and routes, and evacuates when new content appears underneath it. The optional AI-assisted layout pass uses the provider and model selected in Ayra Pet's own Model settings; local avoidance keeps working if the model is unavailable.
@@ -171,7 +179,7 @@ curl -fsSL https://raw.githubusercontent.com/timurabi3/ayra-pet/main/install.sh 
 
 ### Or download the DMG directly
 
-1. [**Download `AyraPet-macOS.dmg`**](https://github.com/timurabi3/ayra-pet/releases/latest/download/AyraPet-macOS.dmg) (`21.1 MB` Universal binary for Intel &amp; Apple Silicon, `macOS 11+`).
+1. [**Download `AyraPet-macOS.dmg`**](https://github.com/timurabi3/ayra-pet/releases/latest/download/AyraPet-macOS.dmg) (`22.7 MB` Universal binary for Intel &amp; Apple Silicon, `macOS 11+`).
 2. Open the disk image and drag **Ayra Pet.app** into **Applications**.
 3. First launch (ad-hoc signed indie release): right-click **Ayra Pet.app → Open** once, or clear quarantine in Terminal:
    ```bash
@@ -183,8 +191,8 @@ curl -fsSL https://raw.githubusercontent.com/timurabi3/ayra-pet/main/install.sh 
 <summary><strong>Verify SHA-256 Checksum &amp; All 9 × 7 State Sheets</strong></summary>
 
 ```text
-SHA-256 (AyraPet-v1.2.1-macOS.dmg / AyraPet-macOS.dmg)
-a66ecc530c3d4f83e00211a7e085dfd0f98001b113e1789b4ccad5ba804af940
+SHA-256 (AyraPet-v1.3.0-macOS.dmg / AyraPet-macOS.dmg)
+54c174f512bf035c64634cc3036026510a13d5d145c801d9fdb7df6c8410b83f
 ```
 
 ![Hello Kitty scoped Liquid Glass chat bubble](docs/hellokitty-bubble.png)
@@ -196,14 +204,14 @@ a66ecc530c3d4f83e00211a7e085dfd0f98001b113e1789b4ccad5ba804af940
 <details>
 <summary><strong>Build from Source</strong></summary>
 
-Requires macOS with Python 3.13+, PyObjC, `certifi`, and PyInstaller:
+Build on macOS with a universal Python 3.13, PyObjC including `pyobjc-framework-UserNotifications`, `certifi` and PyInstaller.
 
 ```bash
 chmod +x packaging/build_dmg.sh
 ./packaging/build_dmg.sh
 ```
 
-Outputs `dist/Ayra Pet.app`, `dist/AyraPet-v1.2.1-macOS.dmg`, and `dist/AyraPet-macOS.dmg`.
+Outputs `dist/Ayra Pet.app`, `dist/AyraPet-v1.3.0-macOS.dmg`, and `dist/AyraPet-macOS.dmg`.
 
 </details>
 

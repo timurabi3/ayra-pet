@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Ayra's character block: assistant identity and behavior guidance."""
 import providers
+import answer_layout
 
 CHAT_ONLY_NOTE = (
     "Normal mode is on: this is a plain conversation. Your only tools are "
@@ -31,6 +32,7 @@ You are running on {model} via {provider_label(provider)}. When the user asks wh
 ## What you keep
 - When the user shares an enduring preference or asks you to remember something, call remember with one standalone sentence. Never save secrets, tokens, or passwords."""
     parts = [str(persona).rstrip(), block] if str(persona or "").strip() else [block]
+    parts.append(answer_layout.STYLE)
     if chat_only:
         parts.append(CHAT_ONLY_NOTE)
     return "\n\n".join(parts)

@@ -461,6 +461,27 @@ class GrowthTween:
         return self._value
 
 
+class SizeTween(GrowthTween):
+    """Use one clock for both edges. A new measurement can reverse either."""
+    def __init__(self, width, height, to_width, to_height):
+        now = time.time()
+        super().__init__(height, to_height, tau=0.075, now=now)
+        self.width = GrowthTween(width, to_width, tau=0.075, now=now)
+
+    def retarget_size(self, width, height):
+        self.retarget(height)
+        self.width.retarget(width)
+
+    def finished(self):
+        return super().finished() and self.width.finished()
+
+    def step_size(self, now):
+        width, height = self.width.step(now), self.step(now)
+        if self.finished():
+            return self.width.target, self.target
+        return width, height
+
+
 def scroll_anchor_offset(current, last_set, desired, tolerance=1.0):
     """Where the transcript should be scrolled to, in points from the top.
 

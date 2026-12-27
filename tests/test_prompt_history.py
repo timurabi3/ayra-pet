@@ -201,7 +201,6 @@ def test_real_up_key_event_reaches_the_field_editor(chat):
                         NSEventModifierFlagNumericPad, NSEventTypeKeyDown)
 
     controller, editor = chat
-    ayra_pet_mac.NSApplication.sharedApplication().activateIgnoringOtherApps_(True)
     controller.prompt_history.record("from a real arrow key")
     controller.chat_field.setStringValue_("draft")
     controller.open_chat()

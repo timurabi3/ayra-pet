@@ -170,20 +170,12 @@ def main() -> int:
 
     checksum = sha256_file(versioned_dmg)
     size_mb = versioned_dmg.stat().st_size / (1000 * 1000)
-    body = "\n".join(
-        [
-            f"## Ayra Pet {tag} — Universal macOS (Intel x86_64 & Apple Silicon arm64)",
-            "",
-            "- **Hide Pet & Instant Restore:** New `Hide pet` action in the right-click menu (directly below `Snooze 30 min` and inside text context menus). Adds a compact temporary menu-bar icon (`Show pet`) while hidden or snoozed, stops active voice capture, closes chat cleanly, and restores on reopening Ayra Pet from Spotlight or Applications.",
-            "- **28+ Language Voice + Auto Mode:** On-device multilingual voice mode with automatic reply-language matching.",
-            "- **Universal2 Binary (`arm64` + `x86_64`):** Runs natively on both Apple Silicon and Intel Macs (`macOS 11+`).",
-            "- **Low Idle CPU (`~0.4%`):** Adaptive idle tick rate (`8 Hz`), repaint/window-move deduplication, cursor evade throttling, and lightweight pure-stdlib MCP stdio bridge.",
-            "",
-            f"Size: `{size_mb:.1f} MB` ({versioned_dmg.stat().st_size} bytes)",
-            "",
-            f"SHA-256 ({versioned_dmg.name}): `{checksum}`",
-        ]
-    )
+    if sha256_file(latest_dmg) != checksum:
+        raise RuntimeError("The two DMG names must refer to identical builds")
+    notes = (ROOT / "packaging" / "release-notes.md").read_text(encoding="utf-8").strip()
+    body = (f"{notes}\n\nUniversal macOS 11+ for Apple Silicon and Intel. "
+            f"Ad hoc signed.\n\n{size_mb:.1f} MB ({versioned_dmg.stat().st_size} bytes)\n\n"
+            f"SHA-256 ({versioned_dmg.name}) `{checksum}`")
 
     token = github_token()
     ctx = ssl_context()

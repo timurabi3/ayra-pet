@@ -162,7 +162,7 @@ class _StdioMcpClient:
             {
                 "protocolVersion": "2024-11-05",
                 "capabilities": {},
-                "clientInfo": {"name": "ayra-pet", "version": "1.2.1"},
+                "clientInfo": {"name": "ayra-pet", "version": "1.3.0"},
             },
         )
         self._send({"jsonrpc": "2.0", "method": "notifications/initialized"})

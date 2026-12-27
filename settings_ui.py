@@ -47,6 +47,9 @@ SCHEMA = [
         ("Text size",              ("bubble", "font_pt"),       "float", 8, 22, "%.0f pt"),
         ("Label size",             ("bubble", "label_font_pt"), "float", 6, 16, "%.0f pt"),
     ]),
+    ("Chat history", [
+        ("Show thinking and tools", ("chat", "show_process"), "bool", None, None, None),
+    ]),
     ("Motion", [
         ("Roaming",                ("motion", "roam_enabled"),   "bool", None, None, None),
         ("Roam speed",             ("motion", "speed_pt_s"),    "float", 10, 300, "%.0f pt/s"),
@@ -99,6 +102,7 @@ SCHEMA = [
 ]
 
 DEFAULTS = {
+    "chat": {"show_process": False},
     "avoid": {"front_window": 85, "other_windows": 25, "reading_area": 75, "cursor": 80,
               "bubble_clipped": 80, "menubar_notch": 70, "dock": 45, "drag_origin": 90,
               "visible_text": 100, "focused_control": 100, "controls": 65,

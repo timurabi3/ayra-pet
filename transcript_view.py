@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """The scrolling transcript inside the chat cloud — selectable Cocoa text."""
 import objc
+from AppKit import NSView, NSTextField
+from Quartz import CALayer, CAKeyframeAnimation, CACurrentMediaTime
 from AppKit import (
     NSBackgroundColorAttributeName, NSColor, NSFont, NSFontAttributeName,
-    NSFontWeightRegular, NSForegroundColorAttributeName, NSImage,
+    NSFontWeightRegular, NSFontWeightSemibold, NSForegroundColorAttributeName, NSImage,
     NSLayoutManager, NSLeftTextAlignment, NSLineBreakByWordWrapping,
     NSLinkAttributeName, NSMakeRect, NSMakeSize, NSMutableParagraphStyle,
     NSParagraphStyleAttributeName, NSTextAttachment, NSTextContainer,
@@ -11,6 +13,7 @@ from AppKit import (
 )
 from Foundation import NSMakeRange, NSMutableAttributedString, NSAttributedString
 
+import answer_layout
 import attachments
 import cloud_controls
 import transcript as tx
@@ -70,6 +73,7 @@ def _paragraph(gap_after=ROW_GAP, hanging=True):
     style.setLineBreakMode_(NSLineBreakByWordWrapping)
     style.setFirstLineHeadIndent_(PAD if hanging else PAD + LABEL_W)
     style.setHeadIndent_(PAD + LABEL_W)
+    style.setTailIndent_(-PAD)
     style.setParagraphSpacing_(gap_after)
     style.setTabStops_([NSTextTab.alloc().initWithTextAlignment_location_options_(
         NSLeftTextAlignment, PAD + LABEL_W, {})])
@@ -77,8 +81,8 @@ def _paragraph(gap_after=ROW_GAP, hanging=True):
 
 
 def _run(text, *, size=FONT_PT, rgb=PHOSPHOR["idle"], alpha=1.0, style=None,
-         link=None, background=None):
-    attrs = {NSFontAttributeName: _font(size),
+         link=None, background=None, font=None):
+    attrs = {NSFontAttributeName: font or _font(size),
              NSForegroundColorAttributeName: _colour(rgb, alpha),
              NSParagraphStyleAttributeName: style or _paragraph()}
     if link is not None:
@@ -102,6 +106,36 @@ def _thumbnail(path, cache):
     return cache[path]
 
 
+def _conversation_row(out, label, head, rgb, label_rgb, alpha, reply):
+    """One gutter, even for wrapped list items. No HTML or remote resources."""
+    if reply:
+        blocks = list(answer_layout.paragraphs(head))
+    else:
+        blocks = [answer_layout.Paragraph(((line, "body"),)) for line in head.split("\n")]
+    if not blocks:
+        blocks = [answer_layout.Paragraph(((head, "body"),))]
+    for i, block in enumerate(blocks):
+        style = _paragraph(0 if block.kind == "code" else 6, hanging=(i == 0))
+        style.setLineSpacing_(2.0)
+        if block.kind == "item":
+            style.setHeadIndent_(PAD + LABEL_W + 13.0)
+        if not i:
+            out.appendAttributedString_(_run(
+                f"{label}\t", rgb=label_rgb, alpha=alpha * 0.8, style=style,
+                font=NSFont.systemFontOfSize_weight_(10.0, NSFontWeightSemibold)))
+        for text, role in block.runs:
+            if role == "code":
+                font = _font(12)
+            else:
+                weight = NSFontWeightSemibold if role == "bold" else NSFontWeightRegular
+                font = NSFont.systemFontOfSize_weight_(14 if block.kind == "heading" else 13, weight)
+            out.appendAttributedString_(_run(
+                text, font=font, rgb=rgb, alpha=alpha * (0.65 if role == "bullet" else 1),
+                style=style))
+        if i < len(blocks) - 1:
+            out.appendAttributedString_(_run("\n", rgb=rgb, alpha=alpha, style=style))
+
+
 def build_attributed(events, *, state="idle", expanded=(), thumbs=None, text_rgb=None):
     """The whole transcript as one attributed string.
 
@@ -119,10 +153,13 @@ def build_attributed(events, *, state="idle", expanded=(), thumbs=None, text_rgb
         label_rgb = rgb
         link = f"{ROW_LINK}{index}" if tx.is_expandable(event) else None
         label = tx.row_label(event) or ""
-        out.appendAttributedString_(
-            _run(f"{label}\t", size=LABEL_PT, rgb=label_rgb,
-                 alpha=min(1.0, alpha * 0.8), link=link))
-        out.appendAttributedString_(_run(head, rgb=rgb, alpha=alpha, link=link))
+        if event["kind"] in ("reply", "user"):
+            _conversation_row(out, label, head, rgb, label_rgb, alpha, event["kind"] == "reply")
+        else:
+            out.appendAttributedString_(
+                _run(f"{label}\t", size=LABEL_PT, rgb=label_rgb,
+                     alpha=min(1.0, alpha * 0.8), link=link))
+            out.appendAttributedString_(_run(head, rgb=rgb, alpha=alpha, link=link))
         if detail:
             out.appendAttributedString_(
                 _run("\n" + detail, rgb=rgb, alpha=alpha * DETAIL_DIM, link=link,
@@ -140,6 +177,8 @@ def build_attributed(events, *, state="idle", expanded=(), thumbs=None, text_rgb
                 out.appendAttributedString_(
                     _run("  ", rgb=rgb, alpha=alpha, style=buttons))
         out.appendAttributedString_(_run("\n", rgb=rgb, alpha=alpha))
+    if out.length():
+        out.deleteCharactersInRange_(NSMakeRange(out.length() - 1, 1))
     return out
 
 
@@ -177,7 +216,7 @@ def measure_height(attributed, width):
     A separate stack on purpose: sizing the bubble must never disturb the live
     view's own layout, selection or scroll position.
     """
-    text_w = max(40.0, width - PAD)
+    text_w = max(40.0, width)
     storage = NSTextStorage.alloc().initWithAttributedString_(attributed)
     container = NSTextContainer.alloc().initWithContainerSize_(
         NSMakeSize(text_w, 1e6))
@@ -189,15 +228,69 @@ def measure_height(attributed, width):
     return manager.usedRectForTextContainer_(container).size.height
 
 
+class WaitingDots:
+    """A small, non-interactive status row, outside the transcript and model."""
+    HEIGHT = 22
+
+    def __init__(self, parent):
+        self.view = NSView.alloc().initWithFrame_(NSMakeRect(0, 0, 90, self.HEIGHT))
+        self.view.setWantsLayer_(True)
+        self.view.setHidden_(True)
+        label = NSTextField.labelWithString_("Ayra")
+        label.setFont_(NSFont.systemFontOfSize_weight_(10, NSFontWeightSemibold))
+        label.setTextColor_(NSColor.colorWithWhite_alpha_(1, 0.78))
+        label.setAccessibilityLabel_("Ayra is working")
+        label.setFrame_(NSMakeRect(0, 3, LABEL_W, 16))
+        self.view.addSubview_(label)
+        self.layers = []
+        self.animating = False
+        for i in range(3):
+            dot = CALayer.layer()
+            dot.setFrame_(NSMakeRect(LABEL_W + 10 * i, 8, 5, 5))
+            dot.setCornerRadius_(2.5)
+            dot.setBackgroundColor_(NSColor.colorWithWhite_alpha_(1, 0.9).CGColor())
+            self.view.layer().addSublayer_(dot)
+            self.layers.append(dot)
+        parent.addSubview_(self.view)
+
+    def place(self, x, y, show, reduced):
+        if show:
+            self.view.setFrameOrigin_((x, y))
+        self.view.setHidden_(not show)
+        animate = show and not reduced
+        if animate == self.animating:
+            return
+        self.animating = animate
+        for i, dot in enumerate(self.layers):
+            if animate:
+                pulse = CAKeyframeAnimation.animationWithKeyPath_("opacity")
+                pulse.setValues_([0.3, 1, 0.3, 0.3])
+                pulse.setKeyTimes_([0, 0.24, 0.52, 1])
+                pulse.setDuration_(1.12)
+                pulse.setRepeatCount_(float("inf"))
+                pulse.setBeginTime_(CACurrentMediaTime() - 1.12 + i * 0.14)
+                dot.addAnimation_forKey_(pulse, "pulse")
+            else:
+                dot.removeAnimationForKey_("pulse")
+
+
 class TranscriptView(NSTextView):
     """Set `.controller` after alloc; it supplies `transcript`, `state` and the
     set of expanded event ids."""
 
     # ---------- setup ----------
     def initWithFrame_(self, frame):
-        self = objc.super(TranscriptView, self).initWithFrame_(frame)
+        # Share the exact TextKit 1 line breaks used to calculate panel height.
+        storage = NSTextStorage.alloc().init()
+        manager = NSLayoutManager.alloc().init()
+        storage.addLayoutManager_(manager)
+        container = NSTextContainer.alloc().initWithContainerSize_(
+            NSMakeSize(frame.size.width, 1e7))
+        manager.addTextContainer_(container)
+        self = objc.super(TranscriptView, self).initWithFrame_textContainer_(frame, container)
         if self is None:
             return None
+        self._text_stack = storage
         self.setEditable_(False)
         self.setSelectable_(True)                  # the whole point
         self.setRichText_(False)
@@ -296,7 +389,17 @@ class TranscriptView(NSTextView):
 
     @objc.python_method
     def content_height(self, width):
-        return self.content_height_for(self._events(), width)
+        """The height of the conversation at `width`: the finished layout of the
+        very text this view draws, never a second opinion about it."""
+        self.refresh()
+        if not self._events():
+            return 1.0
+        size = self.frame().size
+        if abs(size.width - width) >= 0.5:
+            self.setFrameSize_(NSMakeSize(width, size.height))
+        manager, container = self.layoutManager(), self.textContainer()
+        manager.ensureLayoutForTextContainer_(container)
+        return manager.usedRectForTextContainer_(container).size.height + 2 * PAD
 
     @objc.python_method
     def content_height_for(self, events, width):

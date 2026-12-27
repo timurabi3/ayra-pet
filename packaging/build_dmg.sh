@@ -10,6 +10,7 @@ APP_NAME="Ayra Pet"
 DMG_NAME="AyraPet-v${VERSION}-macOS.dmg"
 LATEST_DMG_NAME="AyraPet-macOS.dmg"
 
+"$PYTHON_BIN" -c "import UserNotifications"
 "$PYTHON_BIN" packaging/make_icon.py
 
 rm -rf build dist "${APP_NAME}.spec"
@@ -30,6 +31,7 @@ rm -rf build dist "${APP_NAME}.spec"
   --hidden-import Foundation \
   --hidden-import Quartz \
   --hidden-import CoreFoundation \
+  --hidden-import UserNotifications \
   --hidden-import Speech \
   --hidden-import AVFoundation \
   --hidden-import ApplicationServices \
