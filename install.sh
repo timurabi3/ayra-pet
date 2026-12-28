@@ -99,10 +99,26 @@ WORK="$(mktemp -d "$INSTALL_DIR/.ayra-pet-install.XXXXXXXX")"
 bundle_id() {
   /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$1/Contents/Info.plist"
 }
+# Compare stable versions as fixed-width decimal fields. Reject unknown
+# versions without changing an installed application.
+version_key() {
+  local major minor patch
+  [[ "$1" =~ ^[0-9]{1,9}\.[0-9]{1,9}\.[0-9]{1,9}$ ]] || return 1
+  IFS=. read -r major minor patch <<< "$1"
+  printf '%09d%09d%09d' "$((10#$major))" "$((10#$minor))" "$((10#$patch))"
+}
+
 if [[ -e "$DEST" || -L "$DEST" ]]; then
   ORIGINAL_ID="$(stat -f "%d:%i" "$DEST")"
   [[ -d "$DEST" && ! -L "$DEST" && "$(bundle_id "$DEST")" == "$BUNDLE_ID" ]] \
     || fail "An unrelated item already exists at $DEST."
+  CURRENT="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$DEST/Contents/Info.plist")" \
+    || fail "Could not read the installed app version."
+  INSTALLED_KEY="$(version_key "$CURRENT")" || fail "Unknown installed version. Kept the existing app."
+  RELEASE_KEY="$(version_key "${TAG#v}")" || fail "Invalid release version."
+  if [[ "$INSTALLED_KEY" > "$RELEASE_KEY" ]]; then
+    fail "Installed Ayra Pet $CURRENT is newer than $TAG. Kept the existing app."
+  fi
 fi
 
 hdiutil attach "$TMP/app.dmg" -readonly -nobrowse -quiet -mountpoint "$MNT"

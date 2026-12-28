@@ -155,6 +155,25 @@ class InstallerTests(unittest.TestCase):
         self.assertIn(str(backups[0]), result.stderr)
         self.assertEqual((backups[0] / "Contents/MacOS/Ayra Pet").read_text(), "old")
 
+    def test_newer_or_unreadable_installed_version_is_preserved(self):
+        for version in ("1.3.1", "1.10.0", "2.0.0", "unexpected", "1.3.0-beta", ""):
+            with self.subTest(version=version):
+                self.set_installed_version(version)
+                self.assert_original()
+
+    def test_same_version_repair_and_older_versions_can_install(self):
+        for version in ("1.3.0", "1.2.19", "0.12.0"):
+            with self.subTest(version=version):
+                self.set_installed_version(version)
+                self.assertEqual(self.install().returncode, 0)
+                self.assertEqual((self.target / "Contents/MacOS/Ayra Pet").read_text(), "new")
+
+    def set_installed_version(self, version):
+        info = self.target / "Contents" / "Info.plist"
+        plist = plistlib.loads(info.read_bytes())
+        plist["CFBundleShortVersionString"] = version
+        info.write_bytes(plistlib.dumps(plist))
+
     def test_wrong_version_rejected(self):
         info = self.source / "Contents" / "Info.plist"
         plist = plistlib.loads(info.read_bytes())
