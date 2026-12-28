@@ -43,3 +43,9 @@ class _OffscreenChat(ayra_pet_mac.KeyablePanel):
 
 ayra_pet_mac.NSPanel = _OffscreenPanel
 ayra_pet_mac.KeyablePanel = _OffscreenChat
+
+# Mock senders still pass through SpaceAwareness._send, which resolves a
+# provider key before calling them. Never query the owner's Keychain in tests.
+import providers
+
+providers.load_key = lambda provider_id: ""
