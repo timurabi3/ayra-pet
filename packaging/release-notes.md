@@ -8,3 +8,8 @@
 
 - An unavailable Keychain no longer makes a blank field clear an existing key. Saving other model settings leaves that key alone.
 - Key edits take effect when you choose Save. If a change fails, the window keeps the draft for retry and reports the failure without displaying the key.
+
+## Settings and Model windows
+
+- Both windows open at the first section, even after you scroll down and reopen them.
+- Resizing keeps Save, other actions and their feedback within reach on smaller screens.

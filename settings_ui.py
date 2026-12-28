@@ -329,19 +329,33 @@ class SchemaWindow(NSObject):
             canvas.addSubview_(button)
         self.extra_buttons(canvas)
 
+        # Leave space for a permanent vertical scrollbar on Macs that use one.
+        width = WIDTH + 16
         scroll = NSScrollView.alloc().initWithFrame_(
-            NSMakeRect(0, 0, WIDTH, min(height, 760)))
+            NSMakeRect(0, 0, width, min(height, 760)))
         scroll.setHasVerticalScroller_(True)
+        scroll.setHasHorizontalScroller_(True)
+        scroll.setAutohidesScrollers_(True)
         scroll.setDocumentView_(canvas)
 
         self.window = NSWindow.alloc().initWithContentRect_styleMask_backing_defer_(
-            NSMakeRect(0, 0, WIDTH, min(height, 760)),
+            NSMakeRect(0, 0, width, min(height, 760)),
             NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable,
             NSBackingStoreBuffered, False)
         self.window.setTitle_(self.TITLE)
         self.window.setContentView_(scroll)
+        self.window.setContentMinSize_(NSMakeSize(width, 220))
         self.window.center()
         self.window.setReleasedWhenClosed_(False)
+        self._start_form()
+
+    @objc.python_method
+    def _start_form(self):
+        # AppKit's unflipped document has its origin beside the bottom buttons.
+        scroll = self.window.contentView()
+        scroll.layoutSubtreeIfNeeded()
+        canvas = scroll.documentView()
+        canvas.scrollRectToVisible_(NSMakeRect(0, canvas.bounds().size.height - 1, 1, 1))
 
     # ---------- actions ----------
     def changed_(self, sender):
@@ -462,6 +476,7 @@ class SchemaWindow(NSObject):
         self.refresh()
         NSApplication.sharedApplication().activateIgnoringOtherApps_(True)
         self.window.makeKeyAndOrderFront_(None)
+        self._start_form()
 
 
 class SettingsWindow(SchemaWindow):

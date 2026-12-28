@@ -170,9 +170,9 @@ class ModelWindow(SchemaWindow):
     @objc.python_method
     def extra_buttons(self, canvas):
         placeholders = {
-            ("model", "model_name"): "e.g. claude-sonnet-4-5, gpt-4.1, qwen2.5:7b",
+            ("model", "model_name"): "e.g. gpt-4.1 or qwen2.5:7b",
             ("model", "api_key"): "Stored safely in macOS Keychain",
-            ("model", "base_url"): "Optional (Custom / Ollama URL, e.g. http://localhost:1234/v1)",
+            ("model", "base_url"): "Optional for Custom or Ollama",
             ("model", "fallback_model"): "Optional fallback model name",
             ("model", "router", "fast", "model"): "e.g. gemini-2.5-flash",
             ("model", "router", "strong", "model"): "e.g. claude-sonnet-4-5",
