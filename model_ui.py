@@ -3,6 +3,8 @@
 API key in macOS Keychain, model name, plus "Test connection") and Advanced
 (temperature, max tokens, top-p, Ollama context size, system prompt).
 """
+import hashlib
+import subprocess
 import threading
 
 import objc
@@ -91,15 +93,54 @@ class ModelWindow(SchemaWindow):
 
     @objc.python_method
     def load_secret_value(self, path):
-        return providers.load_key(self.current_provider())
+        provider = self.current_provider()
+        value = providers.key_for_editing(provider)
+        # Compare against this window's original field, never the JSON config.
+        self._key_provider = provider
+        self._key_snapshot = hashlib.sha256(value.encode()).digest() if value is not None else None
+        status = getattr(self, "test_status", None)
+        if status is not None:
+            status.setStringValue_(self._key_read_status())
+        return value or ""
+
+    @objc.python_method
+    def _key_read_status(self):
+        if self._key_snapshot is None:
+            return "Keychain unavailable. Your key is unchanged. Choose Revert to reload it."
+        return ""
 
     @objc.python_method
     def save_secret_value(self, path, value):
         provider = self.current_provider()
-        if value:
-            providers.save_key(provider, value)
-        else:
-            providers.delete_key(provider)
+        if provider != self._key_provider:
+            self.report("Provider changed. Choose Revert before editing the API key.")
+            return False
+        if self._key_snapshot is None:
+            if value:
+                self.report(self._key_read_status())
+                return False
+            return self._key_read_status()
+        snapshot = hashlib.sha256(value.encode()).digest()
+        if snapshot == self._key_snapshot:
+            return "API key unchanged."
+        current = providers.key_for_editing(provider)
+        if current is None:
+            self.report("Keychain unavailable. Check access and retry Save.")
+            return False
+        if hashlib.sha256(current.encode()).digest() != self._key_snapshot:
+            self.report("The key changed elsewhere. Choose Revert to reload it before saving.")
+            return False
+        try:
+            if value:
+                providers.save_key(provider, value)
+            else:
+                providers.delete_key(provider)
+        except (OSError, subprocess.SubprocessError, UnicodeError, ValueError):
+            # A subprocess exception may include the credential in its arguments.
+            self.report("Could not update the API key. Check Keychain access and retry Save.")
+            return False
+        self._key_snapshot = snapshot
+        return "API key stored." if value else "API key cleared."
 
     @objc.python_method
     def report(self, message):
@@ -167,6 +208,7 @@ class ModelWindow(SchemaWindow):
         status.setTextColor_(NSColor.secondaryLabelColor())
         canvas.addSubview_(status)
         self.test_status = status
+        status.setStringValue_(self._key_read_status())
 
     # ---------- test connection ----------
     @objc.python_method

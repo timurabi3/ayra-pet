@@ -363,9 +363,9 @@ class SchemaWindow(NSObject):
             value = str(sender.stringValue())
 
         if kind == "secret":
-            self.save_secret_value(field["path"], value)
-        else:
-            plant(self.cfg.data, field["path"], value)
+            # Leaving a field or choosing Revert must never modify Keychain.
+            return
+        plant(self.cfg.data, field["path"], value)
         if field["readout"] is not None:
             field["readout"].setStringValue_(field["fmt"] % float(value))
         self.on_field_changed(field["path"], value)
@@ -427,21 +427,18 @@ class SchemaWindow(NSObject):
         if self.window is not None:
             self.window.makeFirstResponder_(None)
 
-        secret_len = None
+        key_status = None
+        for field in self.fields:
+            if field["kind"] == "secret":
+                key_status = self.save_secret_value(field["path"], str(field["ctl"].stringValue()))
+                if key_status is False:
+                    return
+
         for field in self.fields:
             if field["kind"] == "text_multiline":
                 plant(self.cfg.data, field["path"], str(field["ctl"].string()))
             elif field["kind"] == "text":
                 plant(self.cfg.data, field["path"], str(field["ctl"].stringValue()).strip())
-            elif field["kind"] == "secret":
-                # Keychain-backed and deliberately absent from the JSON, so Save
-                # has to write it explicitly. It used to persist ONLY as a side
-                # effect of the field's changed: action firing; when that did not
-                # happen Save reported success and stored nothing, and the chat
-                # went on answering "No API key set" (live, 2026-09-06).
-                value = str(field["ctl"].stringValue())
-                self.save_secret_value(field["path"], value)
-                secret_len = len(value)
 
         try:
             write_config_file(self.cfg.path, self.cfg.data)
@@ -449,29 +446,19 @@ class SchemaWindow(NSObject):
             # does not immediately re-read what it already has.
             self.cfg._mtime = 0
             self.cfg.reload()
-        except Exception as exc:
-            self.report(f"save failed: {exc}")
+        except Exception:
+            detail = f"{key_status} " if key_status else ""
+            self.report(f"{detail}Settings could not be saved. Check file access and retry Save.")
             return
 
         self.on_change()
-
-        if secret_len is None:
-            self.report("saved")
-        elif secret_len:
-            # The length, never the value. A key that pasted short is the
-            # difference between working and not, and "6 dots" is unreadable —
-            # this makes the truncation visible instead of a mystery.
-            self.report(f"saved — API key stored ({secret_len} chars)")
-        else:
-            self.report("saved — API key cleared")
+        self.report(f"Settings saved. {key_status}" if key_status else "saved")
 
     @objc.python_method
     def show(self):
         # Re-read before showing. The window is built once and reused
         # (openModel_/openSettings_ keep the instance), so a field populated
-        # when no key existed would otherwise stay empty forever — and now that
-        # Save writes secrets, saving that stale empty field would DELETE a key
-        # stored since.
+        # when no key existed may have changed since the last presentation.
         self.refresh()
         NSApplication.sharedApplication().activateIgnoringOtherApps_(True)
         self.window.makeKeyAndOrderFront_(None)

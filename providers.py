@@ -465,24 +465,32 @@ def save_key(provider_id, api_key):
         check=True, capture_output=True, text=True)
 
 
-def load_key(provider_id):
-    """Return the stored key from macOS Keychain, or "" if none exists."""
+def key_for_editing(provider_id):
+    """Distinguish a missing item from a failed read in the Model window."""
     try:
         result = subprocess.run(
             ["/usr/bin/security", "find-generic-password", "-a", provider_id,
              "-s", KEYCHAIN_SERVICE, "-w"],
             check=True, capture_output=True, text=True)
         return result.stdout.strip()
-    except subprocess.CalledProcessError:
-        return ""
+    except subprocess.CalledProcessError as exc:
+        # errSecItemNotFound (-25300) as an eight-bit process exit status.
+        return "" if exc.returncode == (-25300 & 255) else None
+    except (OSError, UnicodeError):
+        return None
+
+
+def load_key(provider_id):
+    """Non-interactive callers treat an unavailable key as absent."""
+    return key_for_editing(provider_id) or ""
 
 
 def delete_key(provider_id):
-    """Delete any stored Keychain item for `provider_id`."""
+    """Only acknowledge a deletion after Keychain confirms it."""
     subprocess.run(
         ["/usr/bin/security", "delete-generic-password", "-a", provider_id,
          "-s", KEYCHAIN_SERVICE],
-        capture_output=True, text=True)
+        check=True, capture_output=True, text=True)
 
 
 def resolve_key(provider_id, api_key):
