@@ -168,9 +168,13 @@ class Reminders:
                 with self._db() as db:
                     if not db.execute("DELETE FROM reminders WHERE id=?", (identifier,)).rowcount:
                         return "Die finde ich nicht." if de else "I can’t find that reminder."
-                if self.notifications:
-                    self.notifications.cancel(identifier)
                 self.next_due = 0
+                if self.notifications:
+                    try:
+                        self.notifications.cancel(identifier)
+                    except Exception:
+                        return ("Lokale Erinnerung gelöscht. Die Mitteilung auf diesem Mac könnte noch erscheinen."
+                                if de else "Local reminder cancelled. The alert on this Mac might still appear.")
                 return "Erinnerung gelöscht." if de else "Reminder cancelled."
             request = parse(text, now)
             if request is None:

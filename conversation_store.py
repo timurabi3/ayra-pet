@@ -98,7 +98,16 @@ def load(path=None):
     except (OSError, ValueError) as exc:          # JSONDecodeError is a ValueError
         print(f"[ayra-pet] conversation file set aside: {exc}", flush=True)
         try:
-            os.replace(path, f"{path}.corrupt-{time.strftime('%Y%m%d-%H%M%S')}")
+            # Reserve a distinct path even when two failures share a timestamp.
+            stamp = time.strftime("%Y%m%d-%H%M%S")
+            prefix = f"{os.path.basename(path)}.corrupt-{stamp}-"
+            with tempfile.NamedTemporaryFile(dir=os.path.dirname(path) or ".",
+                                             prefix=prefix, delete=False) as backup:
+                pass
+            try:
+                os.replace(path, backup.name)
+            except OSError:
+                os.unlink(backup.name)
         except OSError:
             pass
         return []
@@ -112,4 +121,4 @@ def signature(events):
         return (0,)
     last = events[-1]
     return (len(events), last.get("kind"), last.get("status"), bool(last.get("done")),
-            len(str(last.get("text") or "")) + len(str(last.get("result") or "")))
+            str(last.get("text") or ""), str(last.get("result") or ""))
