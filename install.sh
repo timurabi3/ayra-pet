@@ -60,11 +60,12 @@ trap 'exit 1' HUP INT TERM
 # Resolve one immutable release URL and its digest together, even across a
 # release change. No application is opened to read the saved JSON.
 fetch_release_file() {
-  curl -fsSL --proto '=https' --proto-redir '=https' --connect-timeout 15 \
-    --max-time 180 --retry 2 "$1" -o "$2"
+  # Allow a slow image download while bounding metadata and stalled transfers.
+  curl -q -fsSL --proto '=https' --proto-redir '=https' --connect-timeout 15 \
+    --speed-limit 1024 --speed-time 60 --max-time "$3" --retry 2 "$1" -o "$2"
 }
 echo "Checking the latest $APP_NAME release..."
-fetch_release_file "https://api.github.com/repos/$REPO/releases/latest" "$TMP/release.json"
+fetch_release_file "https://api.github.com/repos/$REPO/releases/latest" "$TMP/release.json" 30
 RELEASE="$(/usr/bin/osascript -l JavaScript - "$TMP/release.json" <<'JXA'
 ObjC.import("Foundation");
 function run(args) {
@@ -84,7 +85,7 @@ JXA
 )"
 read -r TAG EXPECTED <<< "$RELEASE"
 echo "Downloading $APP_NAME $TAG..."
-fetch_release_file "https://github.com/$REPO/releases/download/$TAG/AyraPet-$TAG-macOS.dmg" "$TMP/app.dmg"
+fetch_release_file "https://github.com/$REPO/releases/download/$TAG/AyraPet-$TAG-macOS.dmg" "$TMP/app.dmg" 1800
 ACTUAL="$(shasum -a 256 < "$TMP/app.dmg")"
 [[ "${ACTUAL%% *}" == "$EXPECTED" ]] || fail "Download checksum mismatch."
 hdiutil verify "$TMP/app.dmg" -quiet

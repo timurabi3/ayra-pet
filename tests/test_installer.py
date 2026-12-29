@@ -32,7 +32,27 @@ class InstallerTests(unittest.TestCase):
         self.stub("curl", """
             case "$*" in *releases/latest*download*) src=image;;
                 *api.github.com*) src=latest;; *) src=image;; esac
-            while [ "$1" != -o ]; do shift; done
+            budget=0 connect=0 speed=0 window=0
+            while [ "$1" != -o ]; do
+                case "$1" in
+                    --max-time) budget="$2"; shift ;;
+                    --connect-timeout) connect="$2"; shift ;;
+                    --speed-limit) speed="$2"; shift ;;
+                    --speed-time) window="$2"; shift ;;
+                esac
+                shift
+            done
+            if [ "$FAIL" = slow ]; then
+                if [ "$src" = image ]; then
+                    (( budget >= 600 && budget <= 3600 && connect > 0 && connect <= 30 )) || exit 28
+                    (( speed >= 1 && speed <= 1024 && window >= 30 && window <= 90 )) || exit 28
+                else
+                    (( budget > 0 && budget <= 60 )) || exit 28
+                fi
+            elif [ "$FAIL" = stalled ] && [ "$src" = image ]; then
+                printf 'partial' > "$2"
+                exit 28
+            fi
             cp "$FIXTURES/$src" "$2"
         """)
         self.stub("hdiutil", """
@@ -106,6 +126,16 @@ class InstallerTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual((self.target / "Contents/MacOS/Ayra Pet").read_text(), "new")
         self.assertEqual(list(self.target.parent.iterdir()), [self.target])
+
+    def test_slow_image_has_time_to_finish_but_metadata_is_bounded(self):
+        result = self.install("slow")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual((self.target / "Contents/MacOS/Ayra Pet").read_text(), "new")
+
+    def test_stalled_download_preserves_app_and_releases_lock(self):
+        self.assert_original("stalled")
+        self.assertEqual(list(self.target.parent.iterdir()), [self.target])
+        self.assertEqual(self.install().returncode, 0)
 
     def test_failed_copy_and_commit_preserve_installed_app(self):
         for error in ("copy", "rename"):
